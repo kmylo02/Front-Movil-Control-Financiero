@@ -14,6 +14,9 @@
 @import "@ionic/angular/css/text-transformation.css";
 @import "@ionic/angular/css/flex-utils.css";
 
+/* Botones, campos y demás controles del rediseño (archivo sincronizado desde la web). */
+@import "theme/controls";
+
 /* El tema oscuro lo controla ThemeService (data-theme), no prefers-color-scheme:
    ver src/theme/variables.scss. */
 

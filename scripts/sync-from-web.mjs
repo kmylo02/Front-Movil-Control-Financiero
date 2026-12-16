@@ -24,6 +24,27 @@ const FILES = [
   // THEME_APPLIED, que el móvil provee en core/theme-native.ts.
   ['src/app/core/services/theme.service.ts', 'src/app/core/services/theme.service.ts'],
   ['src/app/core/services/theme.service.spec.ts', 'src/app/core/services/theme.service.spec.ts'],
+  // Estilos de controles (botones, campos, chips) para que las pantallas compartidas se vean igual.
+  ['src/styles/_controls.scss', 'src/theme/_controls.scss'],
+  // Pantallas de acceso compartidas. Usan AuthService, ThemeService y las rutas /auth/*,
+  // /legal/* y /aceptar-terminos, que existen con el mismo contrato en ambas apps. Tras un
+  // éxito navegan a '/', que cada app resuelve a su resumen.
+  ['src/app/shared/auth/auth-shell.component.ts', 'src/app/shared/auth/auth-shell.component.ts'],
+  ['src/app/shared/auth/auth-shell.component.scss', 'src/app/shared/auth/auth-shell.component.scss'],
+  ['src/app/shared/auth/auth-steps.component.ts', 'src/app/shared/auth/auth-steps.component.ts'],
+  ['src/app/shared/auth/password-field.component.ts', 'src/app/shared/auth/password-field.component.ts'],
+  ['src/app/shared/auth/password-strength.ts', 'src/app/shared/auth/password-strength.ts'],
+  ['src/app/shared/auth/password-strength.spec.ts', 'src/app/shared/auth/password-strength.spec.ts'],
+  ['src/app/shared/legal/legal-content.ts', 'src/app/shared/legal/legal-content.ts'],
+  ['src/app/shared/legal/legal-links.ts', 'src/app/shared/legal/legal-links.ts'],
+  ['src/app/core/utils/api-error.ts', 'src/app/core/utils/api-error.ts'],
+  ['src/app/core/guards/terms.guard.ts', 'src/app/core/guards/terms.guard.ts'],
+  ['src/app/features/legal/legal.component.ts', 'src/app/features/legal/legal.component.ts'],
+  ['src/app/features/auth/register/register.component.ts', 'src/app/features/auth/register/register.component.ts'],
+  ['src/app/features/auth/forgot-password/forgot-password.component.ts', 'src/app/features/auth/forgot-password/forgot-password.component.ts'],
+  ['src/app/features/auth/reset-password/reset-password.component.ts', 'src/app/features/auth/reset-password/reset-password.component.ts'],
+  ['src/app/features/auth/accept-terms/accept-terms.component.ts', 'src/app/features/auth/accept-terms/accept-terms.component.ts'],
+  ['src/app/features/auth/auth-recovery.spec.ts', 'src/app/features/auth/auth-recovery.spec.ts'],
 ];
 
 const header = (from) =>

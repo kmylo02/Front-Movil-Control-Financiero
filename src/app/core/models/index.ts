@@ -5,6 +5,8 @@ export interface User {
   id: string; name: string; email: string; currency: string;
   /** Opcional: sesiones guardadas antes del rediseño no lo traen. */
   themePreference?: ThemePreference;
+  /** true si falta aceptar la versión vigente de términos y privacidad. Opcional: sesiones guardadas antes no lo traen. */
+  mustAcceptTerms?: boolean;
 }
 export interface UserPreferences { themePreference: ThemePreference; }
 export interface AuthResponse { user: User; access_token: string; }

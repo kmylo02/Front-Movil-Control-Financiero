@@ -1,11 +1,14 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { CanActivate, Router } from '@angular/router';
+import { SessionService } from '../services/session.service';
 
 @Injectable({ providedIn: 'root' })
 export class NoAuthGuard implements CanActivate {
-  constructor(private router: Router) {}
+  private readonly router = inject(Router);
+  private readonly session = inject(SessionService);
+
   canActivate(): boolean {
-    if (!localStorage.getItem('access_token')) return true;
+    if (!this.session.token) return true;
     this.router.navigate(['/tabs/dashboard']);
     return false;
   }

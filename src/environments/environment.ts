@@ -6,4 +6,6 @@
 export const environment = {
   production: false,
   apiUrl: 'http://localhost:3000/api',
+  // Web (ng serve): dominio de los enlaces de los correos. Solo se abren estos enlaces en la app.
+  webUrl: 'http://localhost:4200',
 };

@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { DeepLinkService } from './core/services/deep-link.service';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -10,4 +11,8 @@ import { ThemeService } from './core/services/theme.service';
 export class AppComponent {
   // Se crea al arrancar para aplicar el tema y seguir los cambios de "Sistema".
   private readonly theme = inject(ThemeService);
+
+  constructor() {
+    inject(DeepLinkService).init();
+  }
 }
