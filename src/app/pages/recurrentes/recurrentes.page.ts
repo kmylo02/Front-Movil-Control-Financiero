@@ -119,7 +119,7 @@ export class RecurrentesPage implements OnInit {
     forkJoin({
       all:        this.recurringService.getAll(),
       pending:    this.recurringService.getPending(),
-      categories: this.categoriesService.getAll(),
+      categories: this.categoriesService.getActive(),
       bills:      this.billItemsService.getByMonth(this.currentYear, this.currentMonth),
     }).subscribe({
       next: ({ all, pending, categories, bills }) => {

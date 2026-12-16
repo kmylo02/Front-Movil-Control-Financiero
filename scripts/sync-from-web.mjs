@@ -45,6 +45,10 @@ const FILES = [
   ['src/app/features/auth/reset-password/reset-password.component.ts', 'src/app/features/auth/reset-password/reset-password.component.ts'],
   ['src/app/features/auth/accept-terms/accept-terms.component.ts', 'src/app/features/auth/accept-terms/accept-terms.component.ts'],
   ['src/app/features/auth/auth-recovery.spec.ts', 'src/app/features/auth/auth-recovery.spec.ts'],
+  // Categorías: mismo servicio (activas / inactivar, sin borrar) y mismas reglas puras en ambas apps.
+  ['src/app/core/services/categories.service.ts', 'src/app/core/services/categories.service.ts'],
+  ['src/app/core/utils/categories.ts', 'src/app/core/utils/categories.ts'],
+  ['src/app/core/utils/categories.spec.ts', 'src/app/core/utils/categories.spec.ts'],
 ];
 
 const header = (from) =>

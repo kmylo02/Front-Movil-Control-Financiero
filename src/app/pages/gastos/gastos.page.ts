@@ -83,7 +83,7 @@ export class GastosPage implements OnInit {
     this.isLoading = true;
     forkJoin({
       expenses:   this.expensesService.getAll(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      categories: this.categoriesService.getAll('expense').pipe(timeout(15000), catchError(() => of([]))),
+      categories: this.categoriesService.getActive('expense').pipe(timeout(15000), catchError(() => of([]))),
     }).pipe(
       finalize(() => { this.isLoading = false; }),
     ).subscribe({

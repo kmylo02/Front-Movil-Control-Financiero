@@ -105,7 +105,7 @@ export class AgendaPage implements OnInit {
     this.isLoading = true;
     forkJoin({
       bills: this.billItemsService.getByMonth(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      cats:  this.categoriesService.getAll().pipe(timeout(15000), catchError(() => of([]))),
+      cats:  this.categoriesService.getActive().pipe(timeout(15000), catchError(() => of([]))),
     }).pipe(
       finalize(() => { this.isLoading = false; }),
     ).subscribe({

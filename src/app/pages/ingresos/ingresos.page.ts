@@ -101,7 +101,7 @@ export class IngresosPage implements OnInit {
     this.isLoading = true;
     forkJoin({
       incomes:    this.incomesService.getAll(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      categories: this.categoriesService.getAll('income').pipe(timeout(15000), catchError(() => of([]))),
+      categories: this.categoriesService.getActive('income').pipe(timeout(15000), catchError(() => of([]))),
     }).pipe(
       finalize(() => { this.isLoading = false; }),
     ).subscribe({

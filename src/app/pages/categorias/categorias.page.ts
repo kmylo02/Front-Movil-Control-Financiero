@@ -1,162 +1,272 @@
-import { Component, OnInit } from '@angular/core';
-import { AlertController, ToastController } from '@ionic/angular';
+import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { CategoriesService } from '../../core/services/categories.service';
 import { Category } from '../../core/models';
+import { apiErrorMessage } from '../../core/utils/api-error';
+import {
+  CATEGORY_COLORS,
+  CATEGORY_TYPE_LABEL,
+  CategoryKind,
+  StatusTab,
+  countByStatus,
+  initialOf,
+  isActive,
+  nameTaken,
+  usesText,
+  visibleCategories,
+} from '../../core/utils/categories';
 
-const COLORS = ['#6366f1','#ef4444','#f97316','#eab308','#22c55e','#14b8a6',
-  '#3b82f6','#8b5cf6','#ec4899','#64748b','#84cc16','#06b6d4'];
+type Sheet = 'actions' | 'confirm' | 'form' | null;
 
-const ICONS = [
-  { value: 'receipt-outline',         label: '🧾 Recibo' },
-  { value: 'cart-outline',            label: '🛒 Compras' },
-  { value: 'home-outline',            label: '🏠 Hogar' },
-  { value: 'car-outline',             label: '🚗 Auto' },
-  { value: 'medical-outline',         label: '🏥 Salud' },
-  { value: 'restaurant-outline',      label: '🍽️ Comida' },
-  { value: 'airplane-outline',        label: '✈️ Viajes' },
-  { value: 'game-controller-outline', label: '🎮 Entretenimiento' },
-  { value: 'shirt-outline',           label: '👕 Ropa' },
-  { value: 'school-outline',          label: '📚 Educación' },
-  { value: 'barbell-outline',         label: '💪 Fitness' },
-  { value: 'paw-outline',             label: '🐾 Mascotas' },
-  { value: 'cash-outline',            label: '💰 Efectivo' },
-  { value: 'wallet-outline',          label: '👜 Wallet' },
-  { value: 'phone-portrait-outline',  label: '📱 Tecnología' },
-  { value: 'musical-notes-outline',   label: '🎵 Música' },
-  { value: 'cut-outline',             label: '✂️ Personal' },
-  { value: 'construct-outline',       label: '🔧 Servicios' },
-];
+const MAX_NAME = 40;
 
+/**
+ * Categorías (§4, móvil). No se borran: se inactivan. Tocar una fila abre una hoja con
+ * Editar / Inactivar o Reactivar. Las categorías base solo se pueden inactivar.
+ */
 @Component({
   selector: 'app-categorias',
   templateUrl: './categorias.page.html',
   styleUrls: ['./categorias.page.scss'],
   standalone: false,
 })
-export class CategoriasPage implements OnInit {
+export class CategoriasPage implements OnDestroy {
+  @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
+
+  readonly typeLabel = CATEGORY_TYPE_LABEL;
+  readonly maxName = MAX_NAME;
+  readonly usesText = usesText;
+  readonly initialOf = initialOf;
+  readonly isActive = isActive;
+  readonly typeOptions: { value: CategoryKind; label: string }[] = [
+    { value: 'expense', label: 'Gasto' },
+    { value: 'income', label: 'Ingreso' },
+    { value: 'both', label: 'Ambos' },
+  ];
+
   categories: Category[] = [];
-  loading  = true;
-  segment: 'expense' | 'income' | 'both' = 'expense';
-  colors = COLORS;
-  icons  = ICONS;
+  loading = true;
+  loadFailed = false;
+  status: StatusTab = 'active';
+
+  sheet: Sheet = null;
+  selected: Category | null = null;
+  editing: Category | null = null;
+  busy = false;
+  ok = '';
+  /** Error de una acción (se anuncia como alerta, aparte del aviso de éxito). */
+  errorMsg = '';
+
+  fName = '';
+  fType: CategoryKind = 'expense';
+  fColor: string = CATEGORY_COLORS[0].hex;
+  tried = false;
+  serverError = '';
+
+  private okTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
-    private categoriesService: CategoriesService,
-    private alertCtrl: AlertController,
-    private toastCtrl: ToastController,
-  ) {}
+    private api: CategoriesService,
+    title: Title,
+  ) {
+    title.setTitle('Categorías · Control Financiero');
+  }
 
-  ngOnInit(): void { this.load(); }
+  ionViewWillEnter(): void {
+    this.load();
+  }
 
-  ionViewWillEnter(): void { this.load(); }
+  ngOnDestroy(): void {
+    clearTimeout(this.okTimer);
+  }
 
-  load(): void {
-    this.loading = true;
-    this.categoriesService.getAll().subscribe({
-      next: cats => { this.categories = cats; this.loading = false; },
-      error: ()   => { this.loading = false; },
+  load(done?: () => void): void {
+    // Solo muestra "Cargando" si aún no hay nada que mostrar (no al refrescar tras un cambio).
+    if (!done && this.categories.length === 0) this.loading = true;
+    this.loadFailed = false;
+    this.api.getAll().subscribe({
+      next: list => {
+        this.categories = list;
+        this.loading = false;
+        done?.();
+      },
+      error: () => {
+        this.loading = false;
+        this.loadFailed = true;
+        done?.();
+      },
     });
   }
 
-  get filtered(): Category[] {
-    if (this.segment === 'both') return this.categories.filter(c => c.type === 'both');
-    return this.categories.filter(c => c.type === this.segment || c.type === 'both');
+  get counts(): { active: number; inactive: number } {
+    return countByStatus(this.categories);
   }
 
-  async openForm(cat?: Category): Promise<void> {
-    const alert = await this.alertCtrl.create({
-      header: cat ? 'Editar categoría' : 'Nueva categoría',
-      inputs: [
-        { name: 'name', type: 'text', value: cat?.name ?? '', placeholder: 'Nombre' },
-      ],
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: cat ? 'Actualizar' : 'Crear',
-          handler: async (data) => {
-            if (!data.name?.trim()) return false;
-            const type = this.segment === 'both' ? 'both' : this.segment;
-            const payload: Partial<Category> = {
-              name:  data.name.trim(),
-              type,
-              color: cat?.color ?? '#6366f1',
-              icon:  cat?.icon  ?? 'receipt-outline',
-            };
-            const op = cat
-              ? this.categoriesService.update(cat._id, payload)
-              : this.categoriesService.create(payload as any);
-            op.subscribe({ next: () => { this.load(); this.toast(cat ? 'Categoría actualizada' : 'Categoría creada'); } });
-            return true;
-          },
-        },
-      ],
+  get visible(): Category[] {
+    return visibleCategories(this.categories, this.status, 'all', '');
+  }
+
+  get emptyText(): string {
+    return this.status === 'inactive' ? 'No tienes categorías inactivas.' : 'Todavía no tienes categorías.';
+  }
+
+  /** Con movimientos el tipo ya no se puede cambiar (§5.3). */
+  get typeLocked(): boolean {
+    return (this.editing?.usageCount ?? 0) > 0;
+  }
+
+  get nameClean(): string {
+    return this.fName.trim();
+  }
+
+  get nameError(): string {
+    const name = this.nameClean;
+    if (!name) return 'Escribe un nombre.';
+    if (name.length < 2) return 'El nombre debe tener al menos 2 caracteres.';
+    if (name.length > MAX_NAME) return `El nombre no puede pasar de ${MAX_NAME} caracteres.`;
+    if (nameTaken(this.categories, name, this.editing?._id)) {
+      return 'Ya existe una categoría con ese nombre (revisa también las inactivas).';
+    }
+    return '';
+  }
+
+  /** Si trae un color anterior al rediseño, se ofrece junto a los 8 de la paleta. */
+  get swatches(): { hex: string; name: string }[] {
+    const current = this.fColor.toUpperCase();
+    return CATEGORY_COLORS.some(c => c.hex === current)
+      ? [...CATEGORY_COLORS]
+      : [{ hex: this.fColor, name: 'Color actual' }, ...CATEGORY_COLORS];
+  }
+
+  isColor(hex: string): boolean {
+    return this.fColor.toUpperCase() === hex.toUpperCase();
+  }
+
+  // ── Hoja de opciones ────────────────────────────────────────────────
+  openActions(cat: Category): void {
+    this.selected = cat;
+    this.sheet = 'actions';
+  }
+
+  closeSheet(): void {
+    this.sheet = null;
+    this.selected = null;
+    this.editing = null;
+  }
+
+  // ── Crear / editar ──────────────────────────────────────────────────
+  openNew(): void {
+    this.editing = null;
+    this.fName = '';
+    this.fType = 'expense';
+    this.fColor = CATEGORY_COLORS[0].hex;
+    this.openForm();
+  }
+
+  editSelected(): void {
+    const cat = this.selected;
+    if (!cat || cat.isDefault) return;
+    this.editing = cat;
+    this.fName = cat.name;
+    this.fType = cat.type;
+    this.fColor = cat.color;
+    this.openForm();
+  }
+
+  private openForm(): void {
+    this.tried = false;
+    this.serverError = '';
+    this.sheet = 'form';
+  }
+
+  focusName(): void {
+    this.nameInput?.nativeElement.focus();
+  }
+
+  pickType(type: CategoryKind): void {
+    if (!this.typeLocked) this.fType = type;
+  }
+
+  save(event: Event): void {
+    event.preventDefault();
+    if (this.busy) return;
+    this.tried = true;
+    if (this.nameError) return;
+
+    const body = { name: this.nameClean, type: this.fType, color: this.fColor };
+    const editing = this.editing;
+    this.busy = true;
+    this.serverError = '';
+    const request = editing ? this.api.update(editing._id, body) : this.api.create(body);
+    request.subscribe({
+      next: saved => {
+        this.busy = false;
+        this.sheet = null;
+        this.editing = null;
+        if (!editing) this.status = 'active';
+        this.notify(`Categoría «${saved.name}» ${editing ? 'actualizada' : 'creada'}.`);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.busy = false;
+        this.serverError = apiErrorMessage(err, 'No pudimos guardar la categoría. Intenta de nuevo.');
+      },
     });
-    await alert.present();
   }
 
-  async pickIcon(cat: Category): Promise<void> {
-    const alert = await this.alertCtrl.create({
-      header: 'Elige un ícono',
-      inputs: this.icons.map(i => ({
-        type:    'radio' as const,
-        label:   i.label,
-        value:   i.value,
-        checked: cat.icon === i.value,
-      })),
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Aplicar',
-          handler: (icon) => {
-            this.categoriesService.update(cat._id, { ...cat, icon }).subscribe({ next: () => this.load() });
-          },
-        },
-      ],
+  // ── Inactivar / reactivar ───────────────────────────────────────────
+  askInactivate(): void {
+    this.sheet = 'confirm';
+  }
+
+  confirmInactivate(): void {
+    if (this.selected) this.changeStatus(this.selected, false);
+  }
+
+  reactivateSelected(): void {
+    if (this.selected) this.changeStatus(this.selected, true);
+  }
+
+  private changeStatus(cat: Category, active: boolean): void {
+    if (this.busy) return;
+    this.busy = true;
+    this.api.setActive(cat._id, active).subscribe({
+      next: () => {
+        this.busy = false;
+        this.sheet = null;
+        this.selected = null;
+        this.notify(
+          active
+            ? `Categoría «${cat.name}» reactivada. Ya aparece de nuevo en los formularios.`
+            : `Categoría «${cat.name}» inactivada. La encuentras en Inactivas.`,
+        );
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.busy = false;
+        this.sheet = null;
+        this.selected = null;
+        this.fail(apiErrorMessage(err, 'No se pudo cambiar la categoría. Intenta de nuevo.'));
+      },
     });
-    await alert.present();
   }
 
-  async pickColor(cat: Category): Promise<void> {
-    const alert = await this.alertCtrl.create({
-      header: 'Elige un color',
-      inputs: this.colors.map(c => ({
-        type:    'radio' as const,
-        label:   c,
-        value:   c,
-        checked: cat.color === c,
-      })),
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Aplicar',
-          handler: (color) => {
-            this.categoriesService.update(cat._id, { ...cat, color }).subscribe({ next: () => this.load() });
-          },
-        },
-      ],
-    });
-    await alert.present();
+  dismissOk(): void {
+    this.ok = '';
+    this.errorMsg = '';
+    clearTimeout(this.okTimer);
   }
 
-  async confirmDelete(cat: Category): Promise<void> {
-    const alert = await this.alertCtrl.create({
-      header:  'Eliminar categoría',
-      message: `¿Eliminar "${cat.name}"? Los gastos asociados no se eliminarán.`,
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Eliminar', role: 'destructive',
-          handler: () => {
-            this.categoriesService.delete(cat._id).subscribe({ next: () => { this.load(); this.toast('Categoría eliminada'); } });
-          },
-        },
-      ],
-    });
-    await alert.present();
+  private fail(text: string): void {
+    this.ok = '';
+    this.errorMsg = text;
+    clearTimeout(this.okTimer);
   }
 
-  private async toast(msg: string): Promise<void> {
-    const t = await this.toastCtrl.create({ message: msg, duration: 2000, position: 'bottom', color: 'success' });
-    await t.present();
+  private notify(text: string): void {
+    this.errorMsg = '';
+    this.ok = text;
+    clearTimeout(this.okTimer);
+    this.okTimer = setTimeout(() => (this.ok = ''), 6000);
   }
 }

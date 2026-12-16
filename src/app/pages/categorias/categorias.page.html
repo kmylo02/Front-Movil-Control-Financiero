@@ -1,74 +1,189 @@
-<ion-header>
-  <ion-toolbar color="primary">
-    <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/dashboard"></ion-back-button>
-    </ion-buttons>
-    <ion-title>Categorías</ion-title>
-    <ion-buttons slot="end">
-      <ion-button (click)="openForm()">
-        <ion-icon slot="icon-only" name="add-outline"></ion-icon>
-      </ion-button>
-    </ion-buttons>
-  </ion-toolbar>
-  <ion-toolbar>
-    <ion-segment [(ngModel)]="segment">
-      <ion-segment-button value="expense">Gastos</ion-segment-button>
-      <ion-segment-button value="income">Ingresos</ion-segment-button>
-      <ion-segment-button value="both">Ambos</ion-segment-button>
-    </ion-segment>
-  </ion-toolbar>
-</ion-header>
-
-<ion-content>
-  <ion-refresher slot="fixed" (ionRefresh)="load(); $event.target.complete()">
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="load($any($event.target).complete.bind($any($event.target)))">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <div *ngIf="loading" class="ion-text-center ion-padding">
-    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  <header class="top">
+    <div class="top__row">
+      <h1 class="top__title">Categorías</h1>
+      <button type="button" class="cf-btn cf-btn--primary cf-btn--sm" (click)="openNew()">
+        <cf-icon name="plus" [size]="16" [strokeWidth]="2.2" />
+        Nueva
+      </button>
+    </div>
+    <p class="top__lead">No se borran: se inactivan para no perder tu historial.</p>
+  </header>
+
+  <p *ngIf="ok" class="ok" role="status">
+    <span>{{ ok }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissOk()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+
+  <p *ngIf="errorMsg" class="ok ok--error" role="alert">
+    <span>{{ errorMsg }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissOk()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+
+  <div class="body">
+    <div class="tabs" role="tablist" aria-label="Estado">
+      <button
+        type="button"
+        role="tab"
+        class="tabs__tab"
+        [attr.aria-selected]="status === 'active'"
+        (click)="status = 'active'"
+      >
+        Activas <span class="cf-num tabs__count">{{ counts.active }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tabs__tab"
+        [attr.aria-selected]="status === 'inactive'"
+        (click)="status = 'inactive'"
+      >
+        Inactivas <span class="cf-num tabs__count">{{ counts.inactive }}</span>
+      </button>
+    </div>
+
+    <p *ngIf="loading" class="state" role="status">Cargando categorías…</p>
+
+    <div *ngIf="!loading && loadFailed" class="state state--error" role="alert">
+      <p>No pudimos cargar las categorías.</p>
+      <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="load()">Reintentar</button>
+    </div>
+
+    <p *ngIf="!loading && !loadFailed && visible.length === 0" class="state" role="status">{{ emptyText }}</p>
+
+    <ul *ngIf="!loading && !loadFailed && visible.length > 0" class="list">
+      <li *ngFor="let cat of visible" class="list__item">
+        <button
+          type="button"
+          class="row"
+          [attr.aria-label]="cat.name + '. Opciones'"
+          [class.row--off]="!isActive(cat)"
+          (click)="openActions(cat)"
+        >
+          <span class="row__dot" [style.background]="cat.color" aria-hidden="true">{{ initialOf(cat.name) }}</span>
+          <span class="row__body">
+            <span class="row__name">{{ cat.name }}</span>
+            <span class="row__meta cf-num">
+              {{ typeLabel[cat.type] }} · {{ usesText(cat.usageCount) }}<ng-container *ngIf="cat.isDefault"> · Base</ng-container>
+            </span>
+          </span>
+          <cf-icon name="more" [size]="18" [strokeWidth]="2" />
+        </button>
+      </li>
+    </ul>
   </div>
 
-  <ion-list *ngIf="!loading">
-    <ion-item *ngIf="filtered.length === 0" lines="none">
-      <ion-label class="ion-text-center ion-padding">
-        <p>Sin categorías. Pulsa + para crear una.</p>
-      </ion-label>
-    </ion-item>
-
-    <ion-item-sliding *ngFor="let cat of filtered">
-      <ion-item>
-        <div class="cat-icon-wrap" slot="start" [style.background]="cat.color + '22'">
-          <ion-icon [name]="cat.icon || 'receipt-outline'" [style.color]="cat.color" size="small"></ion-icon>
-        </div>
-        <ion-label>
-          <h3>{{ cat.name }}</h3>
-          <p>{{ cat.type === 'both' ? 'Gastos e ingresos' : cat.type === 'expense' ? 'Gastos' : 'Ingresos' }}</p>
-        </ion-label>
-        <ion-note slot="end" *ngIf="cat.isDefault">Por defecto</ion-note>
-        <ng-container *ngIf="!cat.isDefault">
-          <ion-button slot="end" fill="clear" (click)="pickIcon(cat)">
-            <ion-icon slot="icon-only" name="shapes-outline"></ion-icon>
-          </ion-button>
-          <ion-button slot="end" fill="clear" (click)="pickColor(cat)">
-            <ion-icon slot="icon-only" name="color-palette-outline"></ion-icon>
-          </ion-button>
+  <ion-modal
+    class="cf-sheet"
+    [isOpen]="sheet !== null"
+    [initialBreakpoint]="1"
+    [breakpoints]="[0, 1]"
+    [canDismiss]="!busy"
+    (didPresent)="sheet === 'form' ? focusName() : null"
+    (didDismiss)="closeSheet()"
+  >
+    <ng-template>
+      <section class="sheet" [ngSwitch]="sheet">
+        <ng-container *ngSwitchCase="'actions'">
+          <h2 class="sheet__title" id="ct-actions">{{ selected?.name }}</h2>
+          <button *ngIf="selected && !selected.isDefault && isActive(selected)" type="button" class="sheet__action" (click)="editSelected()">
+            Editar
+          </button>
+          <button *ngIf="selected && isActive(selected)" type="button" class="sheet__action sheet__action--warn" (click)="askInactivate()">
+            Inactivar
+          </button>
+          <button *ngIf="selected && !isActive(selected)" type="button" class="sheet__action sheet__action--ok" [disabled]="busy" (click)="reactivateSelected()">
+            Reactivar
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" (click)="closeSheet()">Cancelar</button>
         </ng-container>
-      </ion-item>
 
-      <ion-item-options *ngIf="!cat.isDefault" side="end">
-        <ion-item-option color="primary" (click)="openForm(cat)">
-          <ion-icon slot="icon-only" name="pencil-outline"></ion-icon>
-        </ion-item-option>
-        <ion-item-option color="danger" (click)="confirmDelete(cat)">
-          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-        </ion-item-option>
-      </ion-item-options>
-    </ion-item-sliding>
-  </ion-list>
+        <div *ngSwitchCase="'confirm'" role="alertdialog" aria-labelledby="ct-conf" aria-describedby="ct-conf-d" class="sheet__confirm">
+          <h2 class="sheet__title sheet__title--lg" id="ct-conf">¿Inactivar «{{ selected?.name }}»?</h2>
+          <p class="sheet__text" id="ct-conf-d">
+            Dejará de aparecer al registrar movimientos. {{ selected?.usageCount ? 'Sus ' + usesText(selected?.usageCount) : 'Los movimientos que ya la usan' }}
+            la conservan y siguen contando en reportes. Puedes reactivarla cuando quieras.
+          </p>
+          <button type="button" class="cf-btn cf-btn--warning cf-btn--lg cf-btn--block" [disabled]="busy" (click)="confirmInactivate()">
+            Inactivar
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" (click)="closeSheet()">Cancelar</button>
+        </div>
 
-  <ion-fab vertical="bottom" horizontal="end" slot="fixed">
-    <ion-fab-button color="primary" (click)="openForm()">
-      <ion-icon name="add"></ion-icon>
-    </ion-fab-button>
-  </ion-fab>
+        <form *ngSwitchCase="'form'" class="sheet__form" novalidate (submit)="save($event)">
+          <h2 class="sheet__title sheet__title--lg">{{ editing ? 'Editar categoría' : 'Nueva categoría' }}</h2>
+
+          <div class="cf-field">
+            <label class="cf-label" for="ct-n">Nombre</label>
+            <input
+              #nameInput
+              id="ct-n"
+              class="cf-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Ej: Mascotas"
+              [value]="fName"
+              [attr.aria-invalid]="tried && nameError ? 'true' : null"
+              [attr.aria-describedby]="tried && nameError ? 'ct-n-err' : null"
+              (input)="fName = $any($event.target).value; serverError = ''"
+            />
+            <span *ngIf="tried && nameError" id="ct-n-err" class="cf-field-error" role="alert">{{ nameError }}</span>
+          </div>
+
+          <div class="cf-field">
+            <span class="cf-label" id="ct-t">Se usa para</span>
+            <div class="types" role="radiogroup" aria-labelledby="ct-t" [class.types--locked]="typeLocked">
+              <button
+                *ngFor="let t of typeOptions"
+                type="button"
+                role="radio"
+                class="types__opt"
+                [attr.aria-checked]="fType === t.value"
+                [disabled]="typeLocked"
+                (click)="pickType(t.value)"
+              >
+                {{ t.label }}
+              </button>
+            </div>
+            <span *ngIf="typeLocked" class="hint">El tipo no se puede cambiar porque ya tiene movimientos.</span>
+          </div>
+
+          <div class="cf-field">
+            <span class="cf-label" id="ct-c">Color</span>
+            <div class="swatches" role="radiogroup" aria-labelledby="ct-c">
+              <button
+                *ngFor="let w of swatches"
+                type="button"
+                role="radio"
+                class="swatch"
+                [style.background]="w.hex"
+                [attr.aria-checked]="isColor(w.hex)"
+                [attr.aria-label]="w.name"
+                (click)="fColor = w.hex"
+              >
+                <cf-icon *ngIf="isColor(w.hex)" name="check" [size]="16" [strokeWidth]="3" />
+              </button>
+            </div>
+          </div>
+
+          <p *ngIf="serverError" class="cf-form-alert" role="alert">{{ serverError }}</p>
+
+          <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block" [disabled]="busy">
+            {{ busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear categoría' }}
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">
+            Cancelar
+          </button>
+        </form>
+      </section>
+    </ng-template>
+  </ion-modal>
 </ion-content>

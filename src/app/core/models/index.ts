@@ -14,6 +14,10 @@ export interface AuthResponse { user: User; access_token: string; }
 export interface Category {
   _id: string; name: string; type: 'expense' | 'income' | 'both';
   icon: string; color: string; isDefault: boolean;
+  /** Las categorías no se borran: se inactivan. Ausente en datos anteriores a la migración = activa. */
+  isActive?: boolean; inactivatedAt?: string | null;
+  /** Movimientos que la usan (solo en GET /categories). */
+  usageCount?: number;
 }
 export interface Expense {
   _id: string; amount: number; description: string; date: string;
