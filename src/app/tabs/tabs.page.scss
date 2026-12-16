@@ -1,122 +1,69 @@
-// Tab bar base
-.custom-tab-bar {
-  --background: var(--ion-card-background, #1e1e1e);
-  --border: none;
-  --padding-bottom: env(safe-area-inset-bottom, 8px);
-  border-top: none;
-  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
-  border-radius: 20px 20px 0 0;
-  padding-top: 6px;
-  padding-left: 4px;
-  padding-right: 4px;
-  height: calc(64px + env(safe-area-inset-bottom, 8px));
+// MobileNav (§2.2): fondo surface, borde superior, 5 columnas y "+" central elevado.
+.bar {
+  --background: var(--cf-surface);
+  --border: 1px solid var(--cf-line);
+  // ion-tab-bar ya suma env(safe-area-inset-bottom) a su padding inferior.
+  padding: 8px 10px 0;
+  height: auto;
+  min-height: 66px;
+  contain: none;
+  overflow: visible;
 }
 
-// Individual tab button
-.tab-btn {
-  --color: var(--ion-color-medium);
-  --color-selected: var(--ion-color-primary);
+.bar__tab {
+  --color: var(--cf-text-3);
+  --color-selected: var(--cf-text);
   --ripple-color: transparent;
-  flex-direction: column;
-  position: relative;
-  padding-top: 4px;
+  min-height: 50px;
+  gap: 3px;
+  overflow: visible;
 
   ion-label {
-    font-size: 10px;
-    font-weight: 500;
-    margin-top: 2px;
-    letter-spacing: 0.2px;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 400;
   }
 
-  .tab-icon {
-    font-size: 22px;
-    transition: transform 0.2s ease;
-  }
-
-  &.tab-selected .tab-icon,
-  &[aria-selected="true"] .tab-icon {
-    transform: scale(1.15);
-  }
-
-  // Active indicator dot
-  &::before {
-    content: '';
-    display: block;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: transparent;
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    transition: background 0.2s ease;
-  }
-
-  &[aria-selected="true"]::before {
-    background: var(--ion-color-primary);
-  }
-}
-
-// Center button (Agenda) with elevated circle
-.center-btn {
-  --color: #ffffff;
-  --color-selected: #ffffff;
-  padding-top: 0;
-
-  .fab-center {
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    background: var(--ion-color-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: -18px;
-    box-shadow: 0 4px 14px rgba(var(--ion-color-primary-rgb), 0.45);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-
-    ion-icon {
-      font-size: 24px;
-      color: #ffffff;
-    }
-  }
-
-  &[aria-selected="true"] .fab-center {
-    transform: scale(1.08);
-    box-shadow: 0 6px 18px rgba(var(--ion-color-primary-rgb), 0.6);
-  }
-
-  ion-label {
-    font-size: 10px;
+  &.tab-selected ion-label,
+  &.is-active ion-label {
     font-weight: 600;
-    color: var(--ion-color-primary);
-    margin-top: 4px;
+  }
+
+  &.is-active {
+    --color: var(--cf-text);
   }
 }
 
-// Action sheet for Más menu
-::ng-deep .more-action-sheet {
-  .action-sheet-container {
-    border-radius: 20px 20px 0 0;
-  }
+.bar__icon-wrap {
+  position: relative;
+  display: flex;
+}
 
-  .action-sheet-title {
-    font-weight: 700;
-    font-size: 15px;
-  }
+.bar__dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--cf-radius-pill);
+  background: var(--cf-notify-dot);
+  border: 2px solid var(--cf-surface);
+}
 
-  .action-sheet-button {
-    font-size: 15px;
-    font-weight: 500;
-    --button-color: var(--ion-text-color);
+.bar__tab--add {
+  --color: var(--cf-mint);
+  --color-selected: var(--cf-mint);
+}
 
-    .action-sheet-icon {
-      color: var(--ion-color-primary);
-    }
-  }
-
-  .action-sheet-cancel .action-sheet-button-inner {
-    color: var(--ion-color-danger);
-  }
+.bar__add {
+  width: 54px;
+  height: 54px;
+  margin-top: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: var(--cf-surface-raised);
+  color: var(--cf-mint);
+  box-shadow: 0 8px 20px rgba(16, 32, 27, 0.3);
 }

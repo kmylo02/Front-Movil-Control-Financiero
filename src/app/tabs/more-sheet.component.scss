@@ -1,0 +1,172 @@
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px calc(24px + var(--cf-safe-bottom));
+  color: var(--cf-text);
+}
+
+.handle {
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  margin-bottom: 8px;
+  border-radius: var(--cf-radius-pill);
+  background: var(--cf-border);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px 14px;
+  border-bottom: 1px solid var(--cf-line);
+}
+
+.avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cf-radius-pill);
+  background: var(--cf-surface-raised);
+  color: var(--cf-mint);
+  font-weight: 600;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  font-size: 13px;
+  color: var(--cf-text-3);
+  overflow-wrap: anywhere;
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--cf-radius-control);
+  background: transparent;
+  color: var(--cf-text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+
+  cf-icon {
+    color: var(--cf-text-2);
+  }
+
+  &:active {
+    background: var(--cf-row-active);
+  }
+
+  &.is-active {
+    background: var(--cf-segment-bg);
+    font-weight: 600;
+  }
+}
+
+.label {
+  flex: 1;
+}
+
+.badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cf-danger);
+}
+
+.theme {
+  display: block;
+  padding: 12px 10px 6px;
+  border-top: 1px solid var(--cf-line);
+}
+
+.logout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 10px;
+  border: 0;
+  border-top: 1px solid var(--cf-line);
+  background: transparent;
+  color: var(--cf-danger);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 6px 0;
+
+  h2 {
+    margin: 0;
+    font-size: 24px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--cf-text-2);
+  }
+}
+
+// Botón destructivo: rojo sólido en ambos temas (§1).
+.confirm__btn {
+  height: 52px;
+  border: 0;
+  border-radius: var(--cf-radius-control);
+  background: var(--cf-btn-danger-bg);
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+
+  &:active {
+    background: var(--cf-btn-danger-hover);
+  }
+}
+
+.confirm__cancel {
+  height: 52px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-control);
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}

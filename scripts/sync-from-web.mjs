@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// Copia desde frontend-web (fuente de verdad) los archivos que la app móvil comparte.
+//
+//   node scripts/sync-from-web.mjs           copia y deja el encabezado "generado"
+//   node scripts/sync-from-web.mjs --check   no escribe; sale con 1 si algo está desactualizado
+//
+// La web se busca en ../frontend-web; otra ruta con la variable CF_WEB_DIR.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const webDir = resolve(process.env.CF_WEB_DIR ?? join(root, '..', 'frontend-web'));
+const check = process.argv.includes('--check');
+
+/** [origen en la web, destino en el móvil] */
+const FILES = [
+  ['src/styles/_tokens.scss', 'src/theme/_tokens.scss'],
+  // Componentes puros (sin servicios de la web): mismos íconos en ambas apps.
+  ['src/app/shared/ui/icon.component.ts', 'src/app/shared/ui/icon.component.ts'],
+  // Usa ../core/models y ../core/services/theme.service, que existen en ambas apps.
+  ['src/app/layout/theme-picker.component.ts', 'src/app/layout/theme-picker.component.ts'],
+  // Mismo ThemeService en ambas apps; lo nativo (barra de estado) entra por el token
+  // THEME_APPLIED, que el móvil provee en core/theme-native.ts.
+  ['src/app/core/services/theme.service.ts', 'src/app/core/services/theme.service.ts'],
+  ['src/app/core/services/theme.service.spec.ts', 'src/app/core/services/theme.service.spec.ts'],
+];
+
+const header = (from) =>
+  `// ARCHIVO GENERADO: no editar a mano.\n` +
+  `// Origen: frontend-web/${from}. Para cambiarlo, edita el original y ejecuta\n` +
+  `// \`npm run sync:web\` en frontend-mobile.\n\n`;
+
+if (!existsSync(webDir)) {
+  console.error(`No se encontró frontend-web en ${webDir} (usa CF_WEB_DIR para indicar la ruta).`);
+  process.exit(2);
+}
+
+let stale = 0;
+for (const [from, to] of FILES) {
+  const expected = header(from) + readFileSync(join(webDir, from), 'utf8');
+  const target = join(root, to);
+  const current = existsSync(target) ? readFileSync(target, 'utf8') : null;
+  if (current === expected) {
+    console.log(`al día      ${to}`);
+    continue;
+  }
+  stale++;
+  if (check) {
+    console.log(`DESACTUAL.  ${to}  (origen: frontend-web/${from})`);
+  } else {
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, expected);
+    console.log(`copiado     ${to}`);
+  }
+}
+
+if (check && stale > 0) {
+  console.error(`\n${stale} archivo(s) desactualizado(s). Ejecuta: npm run sync:web`);
+  process.exit(1);
+}

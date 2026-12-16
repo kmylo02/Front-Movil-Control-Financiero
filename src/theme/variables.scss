@@ -1,2 +1,156 @@
-// For information on how to create your own theme, please refer to:
-// https://ionicframework.com/docs/theming/
+// Tokens del rediseño (copiados de frontend-web con `npm run sync:web`) y su
+// traducción a las variables de Ionic. El tema oscuro se activa con
+// <html data-theme="dark">, igual que en la web; reemplaza a la paleta
+// dark.system de Ionic para que "Claro / Oscuro / Sistema" lo decida el usuario.
+@use 'tokens';
+
+:root {
+  --ion-font-family: var(--cf-font-body);
+
+  --ion-background-color: var(--cf-ground);
+  --ion-background-color-rgb: 238, 240, 234;
+  --ion-text-color: var(--cf-text);
+  --ion-text-color-rgb: 16, 32, 27;
+  --ion-border-color: var(--cf-line);
+  --ion-item-background: var(--cf-surface);
+  --ion-card-background: var(--cf-surface);
+  --ion-tab-bar-background: var(--cf-surface);
+  --ion-tab-bar-border-color: var(--cf-line);
+  --ion-tab-bar-color: var(--cf-text-3);
+  --ion-tab-bar-color-selected: var(--cf-text);
+  // Encabezados oscuros en ambos temas (§7: "cada sección tiene encabezado oscuro").
+  --ion-toolbar-background: var(--cf-surface-raised);
+  --ion-toolbar-color: var(--cf-on-raised);
+  --ion-toolbar-border-color: transparent;
+  --ion-placeholder-color: var(--cf-text-3);
+  --ion-backdrop-color: #10201b;
+  --ion-backdrop-opacity: 0.55;
+
+  // primary = botón principal (ink en claro, mint en oscuro)
+  --ion-color-primary: #10201b;
+  --ion-color-primary-rgb: 16, 32, 27;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0e1c18;
+  --ion-color-primary-tint: #1c3a31;
+
+  // secondary = mint (acento)
+  --ion-color-secondary: #3ddc97;
+  --ion-color-secondary-rgb: 61, 220, 151;
+  --ion-color-secondary-contrast: #10201b;
+  --ion-color-secondary-contrast-rgb: 16, 32, 27;
+  --ion-color-secondary-shade: #36c285;
+  --ion-color-secondary-tint: #50e0a1;
+
+  --ion-color-tertiary: #4a5a54;
+  --ion-color-tertiary-rgb: 74, 90, 84;
+  --ion-color-tertiary-contrast: #ffffff;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade: #414f4a;
+  --ion-color-tertiary-tint: #5c6b65;
+
+  --ion-color-success: #0b6b4a;
+  --ion-color-success-rgb: 11, 107, 74;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #0a5e41;
+  --ion-color-success-tint: #237a5c;
+
+  --ion-color-warning: #93370d;
+  --ion-color-warning-rgb: 147, 55, 13;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade: #81300b;
+  --ion-color-warning-tint: #9e4b25;
+
+  --ion-color-danger: #b42318;
+  --ion-color-danger-rgb: 180, 35, 24;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #9e1f15;
+  --ion-color-danger-tint: #bc392f;
+
+  --ion-color-medium: #5b6b65;
+  --ion-color-medium-rgb: 91, 107, 101;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #505e59;
+  --ion-color-medium-tint: #6b7a74;
+
+  --ion-color-light: #f6f7f3;
+  --ion-color-light-rgb: 246, 247, 243;
+  --ion-color-light-contrast: #10201b;
+  --ion-color-light-contrast-rgb: 16, 32, 27;
+  --ion-color-light-shade: #d8d9d6;
+  --ion-color-light-tint: #f7f8f4;
+
+  --ion-color-dark: #10201b;
+  --ion-color-dark-rgb: 16, 32, 27;
+  --ion-color-dark-contrast: #ffffff;
+  --ion-color-dark-contrast-rgb: 255, 255, 255;
+  --ion-color-dark-shade: #0e1c18;
+  --ion-color-dark-tint: #283631;
+}
+
+[data-theme='dark'] {
+  --ion-background-color-rgb: 11, 21, 18;
+  --ion-text-color-rgb: 232, 238, 234;
+
+  --ion-color-primary: #3ddc97;
+  --ion-color-primary-rgb: 61, 220, 151;
+  --ion-color-primary-contrast: #0b1512;
+  --ion-color-primary-contrast-rgb: 11, 21, 18;
+  --ion-color-primary-shade: #36c285;
+  --ion-color-primary-tint: #5be0a6;
+
+  --ion-color-tertiary: #a9b8b1;
+  --ion-color-tertiary-rgb: 169, 184, 177;
+  --ion-color-tertiary-contrast: #0b1512;
+  --ion-color-tertiary-contrast-rgb: 11, 21, 18;
+  --ion-color-tertiary-shade: #95a29c;
+  --ion-color-tertiary-tint: #b2bfb9;
+
+  --ion-color-success: #5be0a6;
+  --ion-color-success-rgb: 91, 224, 166;
+  --ion-color-success-contrast: #0b1512;
+  --ion-color-success-contrast-rgb: 11, 21, 18;
+  --ion-color-success-shade: #50c592;
+  --ion-color-success-tint: #6be3af;
+
+  --ion-color-warning: #ffb866;
+  --ion-color-warning-rgb: 255, 184, 102;
+  --ion-color-warning-contrast: #0b1512;
+  --ion-color-warning-contrast-rgb: 11, 21, 18;
+  --ion-color-warning-shade: #e0a25a;
+  --ion-color-warning-tint: #ffbf75;
+
+  // Texto de error legible en oscuro. Los botones destructivos del rediseño
+  // usan --cf-btn-danger-bg, que conserva el rojo sólido #B42318.
+  --ion-color-danger: #ff8a7a;
+  --ion-color-danger-rgb: 255, 138, 122;
+  --ion-color-danger-contrast: #0b1512;
+  --ion-color-danger-contrast-rgb: 11, 21, 18;
+  --ion-color-danger-shade: #e0796b;
+  --ion-color-danger-tint: #ff9687;
+
+  --ion-color-medium: #93a39c;
+  --ion-color-medium-rgb: 147, 163, 156;
+  --ion-color-medium-contrast: #0b1512;
+  --ion-color-medium-contrast-rgb: 11, 21, 18;
+  --ion-color-medium-shade: #818f89;
+  --ion-color-medium-tint: #9eaca6;
+
+  --ion-color-light: #1a2a25;
+  --ion-color-light-rgb: 26, 42, 37;
+  --ion-color-light-contrast: #e8eeea;
+  --ion-color-light-contrast-rgb: 232, 238, 234;
+  --ion-color-light-shade: #172521;
+  --ion-color-light-tint: #313f3b;
+
+  --ion-color-dark: #e8eeea;
+  --ion-color-dark-rgb: 232, 238, 234;
+  --ion-color-dark-contrast: #0b1512;
+  --ion-color-dark-contrast-rgb: 11, 21, 18;
+  --ion-color-dark-shade: #ccd1ce;
+  --ion-color-dark-tint: #eaf0ec;
+}

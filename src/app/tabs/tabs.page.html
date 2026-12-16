@@ -1,32 +1,46 @@
 <ion-tabs>
-  <ion-tab-bar slot="bottom" class="custom-tab-bar">
-
-    <ion-tab-button tab="dashboard" href="/tabs/dashboard" class="tab-btn">
-      <ion-icon name="grid-outline" class="tab-icon"></ion-icon>
-      <ion-label>Inicio</ion-label>
+  <ion-tab-bar slot="bottom" class="bar">
+    <ion-tab-button tab="dashboard" href="/tabs/dashboard" class="bar__tab">
+      <cf-icon name="dashboard" [size]="22" />
+      <ion-label>Resumen</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="gastos" href="/tabs/gastos" class="tab-btn">
-      <ion-icon name="trending-down-outline" class="tab-icon"></ion-icon>
+    <ion-tab-button tab="gastos" href="/tabs/gastos" class="bar__tab">
+      <cf-icon name="arrow-up-right" [size]="22" />
       <ion-label>Gastos</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="agenda" href="/tabs/agenda" class="tab-btn center-btn">
-      <div class="fab-center">
-        <ion-icon name="calendar-outline"></ion-icon>
-      </div>
+    <ion-tab-button class="bar__tab bar__tab--add" aria-label="Registrar gasto" (click)="addExpense()">
+      <span class="bar__add" aria-hidden="true">
+        <cf-icon name="plus" [size]="24" [strokeWidth]="2.2" />
+      </span>
+    </ion-tab-button>
+
+    <ion-tab-button tab="agenda" href="/tabs/agenda" class="bar__tab">
+      <cf-icon name="calendar" [size]="22" />
       <ion-label>Agenda</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="ingresos" href="/tabs/ingresos" class="tab-btn">
-      <ion-icon name="trending-up-outline" class="tab-icon"></ion-icon>
-      <ion-label>Ingresos</ion-label>
+    <ion-tab-button
+      class="bar__tab"
+      [class.is-active]="inMore || moreOpen"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="moreOpen"
+      (click)="openMore()"
+    >
+      @let unread = (unread$ | async) ?? 0;
+      <span class="bar__icon-wrap">
+        <cf-icon name="menu" [size]="22" />
+        @if (unread > 0) {
+          <span class="bar__dot" aria-hidden="true"></span>
+        }
+      </span>
+      <ion-label>
+        Más
+        @if (unread > 0) {
+          <span class="cf-sr-only">, {{ unread }} notificaciones sin leer</span>
+        }
+      </ion-label>
     </ion-tab-button>
-
-    <ion-tab-button class="tab-btn" (click)="openMore()">
-      <ion-icon name="ellipsis-horizontal-outline" class="tab-icon"></ion-icon>
-      <ion-label>Más</ion-label>
-    </ion-tab-button>
-
   </ion-tab-bar>
 </ion-tabs>

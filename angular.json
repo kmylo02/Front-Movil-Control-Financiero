@@ -32,6 +32,8 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource-variable/geist/wght.css",
+              "node_modules/@fontsource-variable/bricolage-grotesque/wght.css",
               "src/global.scss",
               "src/theme/variables.scss"
             ],
@@ -115,6 +117,8 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource-variable/geist/wght.css",
+              "node_modules/@fontsource-variable/bricolage-grotesque/wght.css",
               "src/global.scss",
               "src/theme/variables.scss"
             ],
