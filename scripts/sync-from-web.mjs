@@ -50,6 +50,8 @@ const FILES = [
   ['src/app/core/utils/categories.ts', 'src/app/core/utils/categories.ts'],
   ['src/app/core/utils/movements.ts', 'src/app/core/utils/movements.ts'],
   ['src/app/core/utils/movements.spec.ts', 'src/app/core/utils/movements.spec.ts'],
+  ['src/app/core/utils/agenda.ts', 'src/app/core/utils/agenda.ts'],
+  ['src/app/core/utils/agenda.spec.ts', 'src/app/core/utils/agenda.spec.ts'],
   ['src/app/core/utils/categories.spec.ts', 'src/app/core/utils/categories.spec.ts'],
 ];
 

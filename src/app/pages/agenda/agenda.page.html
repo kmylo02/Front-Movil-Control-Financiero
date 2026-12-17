@@ -1,221 +1,249 @@
-<ion-header>
-  <ion-toolbar color="primary">
-    <ion-title>Agenda de Pagos</ion-title>
-    <ion-buttons slot="end">
-      <ion-button (click)="copyToNextMonth()" title="Copiar recurrentes">
-        <ion-icon slot="icon-only" name="copy-outline"></ion-icon>
-      </ion-button>
-    </ion-buttons>
-  </ion-toolbar>
-  <!-- Navegación mes -->
-  <ion-toolbar>
-    <ion-buttons slot="start">
-      <ion-button (click)="changeMonth(-1)">
-        <ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon>
-      </ion-button>
-    </ion-buttons>
-    <ion-title size="small" class="ion-text-center">{{ monthName }} {{ year }}</ion-title>
-    <ion-buttons slot="end">
-      <ion-button (click)="changeMonth(1)">
-        <ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon>
-      </ion-button>
-    </ion-buttons>
-  </ion-toolbar>
-</ion-header>
-
-<ion-content>
-  <ion-refresher slot="fixed" (ionRefresh)="loadData(); $event.target.complete()">
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <div *ngIf="isLoading" class="ion-text-center ion-padding">
-    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  <header class="top">
+    <div class="top__row">
+      <h1 class="top__title">Agenda</h1>
+      <button type="button" class="cf-btn cf-btn--primary cf-btn--sm" (click)="openNew()">
+        <cf-icon name="plus" [size]="16" [strokeWidth]="2.2" />
+        Agregar pago
+      </button>
+    </div>
+    <div class="month" role="group" aria-label="Mes">
+      <button type="button" class="cf-icon-btn" aria-label="Mes anterior" (click)="changeMonth(-1)">
+        <cf-icon name="chevron-left" [size]="18" [strokeWidth]="2" />
+      </button>
+      <span class="month__label" aria-live="polite">{{ monthLabel }}</span>
+      <button type="button" class="cf-icon-btn" aria-label="Mes siguiente" (click)="changeMonth(1)">
+        <cf-icon name="chevron-right" [size]="18" [strokeWidth]="2" />
+      </button>
+    </div>
+  </header>
+
+  <p *ngIf="ok" class="ok" role="status">
+    <span>{{ ok }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissNotice()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+  <p *ngIf="errorMsg" class="ok ok--error" role="alert">
+    <span>{{ errorMsg }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissNotice()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+
+  <div class="body">
+    <section class="summary" aria-label="Totales del mes">
+      <p class="summary__lead">{{ totals.paidCount }} de {{ totals.count }} pagos cubiertos</p>
+      <div class="summary__cols">
+        <div><span class="summary__label">Por pagar</span><strong class="cf-num summary__value">{{ formatMoney(totals.pending) }}</strong></div>
+        <div><span class="summary__label">Pagado</span><strong class="cf-num summary__value">{{ formatMoney(totals.paid) }}</strong></div>
+      </div>
+      <div
+        class="bar"
+        role="progressbar"
+        aria-label="Avance de pagos"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="totals.percent"
+      >
+        <div class="bar__fill" [style.width.%]="totals.percent"></div>
+      </div>
+      <button type="button" class="link" [disabled]="bringing" (click)="bringRecurring()">
+        <cf-icon name="repeat" [size]="16" />
+        {{ bringing ? 'Trayendo…' : 'Traer recurrentes' }}
+      </button>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Filtrar pagos">
+      <button
+        *ngFor="let t of tabs; trackBy: trackByValue"
+        type="button"
+        role="tab"
+        class="tabs__tab"
+        [attr.aria-selected]="tab === t.value"
+        (click)="tab = t.value"
+      >
+        {{ t.label }} <span class="cf-num tabs__count">{{ t.count }}</span>
+      </button>
+    </div>
+
+    <p *ngIf="loading" class="state" role="status">Cargando…</p>
+
+    <div *ngIf="!loading && loadFailed" class="state state--error" role="alert">
+      <p>No pudimos cargar la agenda.</p>
+      <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="load()">Reintentar</button>
+    </div>
+
+    <ng-container *ngIf="!loading && !loadFailed">
+      <div *ngIf="groups.length === 0" class="state" role="status">
+        <p>{{ emptyText }}</p>
+        <button *ngIf="bills.length === 0" type="button" class="cf-btn cf-btn--primary cf-btn--sm" (click)="openNew()">Agregar pago</button>
+      </div>
+
+      <section *ngFor="let group of groups; trackBy: trackByState" class="group">
+        <div class="group__head">
+          <h2 class="group__title" [ngClass]="'group__title--' + group.state">{{ group.title }} · {{ group.bills.length }}</h2>
+          <span class="cf-num group__total">{{ formatMoney(group.total) }}</span>
+        </div>
+        <ul class="list">
+          <li *ngFor="let bill of group.bills; trackBy: trackById" class="list__item">
+            <button type="button" class="row" [attr.aria-label]="bill.name + ', ' + formatMoney(bill.amount) + ', ' + label(bill) + '. Opciones'" (click)="openActions(bill)">
+              <span class="row__date" [ngClass]="'row__date--' + state(bill)" aria-hidden="true">
+                <span class="cf-num row__day">{{ bill.dueDay }}</span>
+                <span class="row__mon">{{ mon(bill) }}</span>
+              </span>
+              <span class="row__body">
+                <span class="row__name">{{ bill.name }}</span>
+                <span class="row__meta">
+                  {{ catName(bill) }}
+                  <span class="row__line" [ngClass]="'row__state--' + state(bill)">{{ label(bill) }}</span>
+                </span>
+              </span>
+              <span class="cf-num row__amount">{{ formatMoney(bill.amount) }}</span>
+            </button>
+            <button
+              type="button"
+              class="pay"
+              [class.pay--done]="bill.status === 'paid'"
+              [disabled]="busyId === bill._id"
+              [attr.aria-label]="(bill.status === 'paid' ? 'Deshacer pago de ' : 'Marcar pagado: ') + bill.name"
+              (click)="togglePaid(bill)"
+            >
+              {{ bill.status === 'paid' ? 'Deshacer' : 'Pagar' }}
+            </button>
+          </li>
+        </ul>
+      </section>
+    </ng-container>
   </div>
 
-  <ng-container *ngIf="!isLoading">
+  <ion-modal
+    class="cf-sheet"
+    [isOpen]="sheet !== null"
+    [initialBreakpoint]="1"
+    [breakpoints]="[0, 1]"
+    [canDismiss]="!busy"
+    (didPresent)="sheet === 'form' ? focusName() : null"
+    (didDismiss)="sheet = null"
+  >
+    <ng-template>
+      <section class="sheet" [ngSwitch]="sheet">
+        <ng-container *ngSwitchCase="'actions'">
+          <h2 class="sheet__title">{{ selected?.name }}</h2>
+          <p class="sheet__text cf-num">{{ selected ? formatMoney(selected.amount) : '' }}</p>
+          <button type="button" class="sheet__action" (click)="editSelected()">Editar</button>
+          <button type="button" class="sheet__action sheet__action--danger" (click)="askDelete()">Eliminar de la agenda</button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" (click)="closeSheet()">Cancelar</button>
+        </ng-container>
 
-    <!-- Filtro por día -->
-    <div *ngIf="activeDays.length > 1" class="day-filter-wrap ion-padding-horizontal">
-      <ion-chip
-        [color]="dayFilter === null ? 'primary' : 'medium'"
-        [outline]="dayFilter !== null"
-        (click)="setDayFilter(null)">
-        Todos
-      </ion-chip>
-      <ion-chip
-        *ngFor="let d of activeDays"
-        [color]="dayFilter === d ? 'primary' : 'medium'"
-        [outline]="dayFilter !== d"
-        (click)="setDayFilter(d)">
-        Día {{ d }}
-        <ion-badge *ngIf="dayFilter !== d" color="medium" style="margin-left:4px;font-size:10px">
-          {{ billCountForDay(d) }}
-        </ion-badge>
-      </ion-chip>
-    </div>
+        <div *ngSwitchCase="'confirm'" role="alertdialog" aria-labelledby="ag-conf" aria-describedby="ag-conf-d" class="sheet__confirm">
+          <h2 class="sheet__title sheet__title--lg" id="ag-conf">¿Eliminar este pago?</h2>
+          <p class="sheet__text" id="ag-conf-d">
+            Se quitará de la agenda de este mes. Si viene de un recurrente, la regla sigue activa para los próximos meses.
+          </p>
+          <p class="sheet__detail">
+            <span>{{ selected?.name }}</span>
+            <strong class="cf-num">{{ selected ? formatMoney(selected.amount) : '' }}</strong>
+          </p>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+          <button type="button" class="cf-btn cf-btn--danger cf-btn--lg cf-btn--block" [disabled]="busy" (click)="confirmDelete()">
+            {{ busy ? 'Eliminando…' : 'Eliminar pago' }}
+          </button>
+        </div>
 
-    <!-- Resumen -->
-    <ion-grid class="summary-grid">
-      <ion-row>
-        <ion-col>
-          <div class="summary-card pending-card">
-            <div class="sc-label">Pendiente</div>
-            <div class="sc-amount">{{ formatCurrency(totalPending) }}</div>
-            <div class="sc-count">{{ pending.length }} pagos</div>
+        <form *ngSwitchCase="'form'" class="sheet__form" novalidate (submit)="save($event)">
+          <h2 class="sheet__title sheet__title--lg">{{ editing ? 'Editar pago' : 'Agregar pago' }}</h2>
+          <p class="sheet__text">Un compromiso con fecha de pago este mes.</p>
+
+          <div class="cf-field">
+            <label class="cf-label" for="ag-n">Nombre del pago</label>
+            <input
+              #nameInput
+              id="ag-n"
+              class="cf-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Ej: Cuota del celular"
+              [attr.maxlength]="maxName + 20"
+              [value]="fName"
+              [attr.aria-invalid]="tried && errors.name ? 'true' : null"
+              [attr.aria-describedby]="tried && errors.name ? 'ag-n-err' : null"
+              (input)="fName = $any($event.target).value; serverError = ''"
+            />
+            <span *ngIf="tried && errors.name" id="ag-n-err" class="cf-field-error" role="alert">{{ errors.name }}</span>
           </div>
-        </ion-col>
-        <ion-col>
-          <div class="summary-card paid-card">
-            <div class="sc-label">Pagado</div>
-            <div class="sc-amount">{{ formatCurrency(totalPaid) }}</div>
-            <div class="sc-count">{{ paidPercent }}% completado</div>
+
+          <div class="cf-field">
+            <label class="cf-label" for="ag-a">Monto</label>
+            <div class="cf-amount">
+              <span class="cf-amount__prefix" aria-hidden="true">$</span>
+              <input
+                id="ag-a"
+                class="cf-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                [value]="fAmount"
+                [attr.aria-invalid]="tried && errors.amount ? 'true' : null"
+                [attr.aria-describedby]="tried && errors.amount ? 'ag-a-err' : null"
+                (input)="onAmount($event)"
+              />
+            </div>
+            <span *ngIf="tried && errors.amount" id="ag-a-err" class="cf-field-error" role="alert">{{ errors.amount }}</span>
           </div>
-        </ion-col>
-      </ion-row>
-    </ion-grid>
 
-    <!-- Sin pagos -->
-    <div *ngIf="bills.length === 0" class="ion-text-center ion-padding">
-      <ion-icon name="calendar-outline" style="font-size: 48px; color: #94a3b8"></ion-icon>
-      <p color="medium">Sin pagos este mes. Agrega uno con el botón +</p>
-    </div>
+          <div class="cf-field">
+            <label class="cf-label" for="ag-f">Fecha de pago</label>
+            <input
+              id="ag-f"
+              class="cf-input"
+              type="date"
+              [min]="bounds.min"
+              [max]="bounds.max"
+              [value]="fDate"
+              [attr.aria-invalid]="tried && errors.date ? 'true' : null"
+              [attr.aria-describedby]="tried && errors.date ? 'ag-f-err' : null"
+              (input)="fDate = $any($event.target).value"
+            />
+            <span *ngIf="tried && errors.date" id="ag-f-err" class="cf-field-error" role="alert">{{ errors.date }}</span>
+          </div>
 
-    <!-- Pendientes -->
-    <div *ngIf="pending.length > 0">
-      <ion-list-header>
-        <ion-label>Pendientes</ion-label>
-        <ion-badge color="danger">{{ pending.length }}</ion-badge>
-      </ion-list-header>
-      <ion-item-sliding *ngFor="let bill of pending; trackBy: trackById">
-        <ion-item [class.overdue]="isOverdue(bill)" [class.due-today]="isDueToday(bill)">
-          <div class="due-day" slot="start">
-            <span class="day-num">{{ bill.dueDay }}</span>
-            <span class="day-lbl" [class.text-danger]="isOverdue(bill)" [class.text-warning]="isDueToday(bill)">
-              {{ isOverdue(bill) ? 'Venc.' : isDueToday(bill) ? 'Hoy' : 'día' }}
+          <div class="cf-field">
+            <label class="cf-label" for="ag-c">Categoría <span class="optional">(opcional)</span></label>
+            <select id="ag-c" class="cf-select" (change)="fCategory = $any($event.target).value; serverError = ''">
+              <option value="" [selected]="!fCategory">Sin categoría</option>
+              <option *ngFor="let c of formCategories; trackBy: trackByCat" [value]="c.id" [selected]="fCategory === c.id">{{ c.name }}</option>
+            </select>
+          </div>
+
+          <label class="check">
+            <input type="checkbox" [checked]="fRepeat" (change)="fRepeat = $any($event.target).checked" />
+            <span>
+              <span class="check__title">Repetir cada mes</span>
+              <span class="check__text">Se podrá traer a los meses siguientes con «Traer recurrentes».</span>
             </span>
-          </div>
-          <div class="color-ball" *ngIf="bill.categoryId" [style.background]="catColor(bill)" slot="start"></div>
-          <ion-label>
-            <h3>
-              {{ bill.name }}
-              <ion-badge *ngIf="bill.isRecurring" color="medium" style="font-size:10px">🔄</ion-badge>
-            </h3>
-            <p *ngIf="bill.categoryId">{{ catName(bill) }}</p>
-            <p *ngIf="bill.notes">{{ bill.notes }}</p>
-          </ion-label>
-          <ion-note slot="end">{{ formatCurrency(bill.amount) }}</ion-note>
-          <ion-button slot="end" fill="outline" color="success" size="small" (click)="toggle(bill)">
-            <ion-icon slot="icon-only" name="checkmark-outline"></ion-icon>
-          </ion-button>
-        </ion-item>
-        <ion-item-options side="end">
-          <ion-item-option color="primary" (click)="openEdit(bill)">
-            <ion-icon slot="icon-only" name="pencil-outline"></ion-icon>
-          </ion-item-option>
-          <ion-item-option color="danger" (click)="confirmDelete(bill)">
-            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-          </ion-item-option>
-        </ion-item-options>
-      </ion-item-sliding>
-    </div>
+          </label>
+          <label class="check">
+            <input type="checkbox" [checked]="fPaid" (change)="fPaid = $any($event.target).checked" />
+            <span>
+              <span class="check__title">Ya está pagado</span>
+              <span class="check__text">Se suma a lo pagado del mes.</span>
+            </span>
+          </label>
 
-    <!-- Pagados -->
-    <div *ngIf="paid.length > 0">
-      <ion-list-header>
-        <ion-label color="medium">Pagados</ion-label>
-        <ion-badge color="success">{{ paid.length }}</ion-badge>
-      </ion-list-header>
-      <ion-item-sliding *ngFor="let bill of paid; trackBy: trackById">
-        <ion-item class="paid-item">
-          <div class="due-day" slot="start">
-            <span class="day-num">{{ bill.dueDay }}</span>
-            <span class="day-lbl">día</span>
-          </div>
-          <div class="color-ball" *ngIf="bill.categoryId" [style.background]="catColor(bill)" slot="start"></div>
-          <ion-label>
-            <h3>{{ bill.name }}</h3>
-            <p *ngIf="bill.categoryId">{{ catName(bill) }}</p>
-          </ion-label>
-          <ion-note slot="end">{{ formatCurrency(bill.amount) }}</ion-note>
-          <ion-button slot="end" fill="clear" color="medium" size="small" (click)="toggle(bill)">
-            <ion-icon slot="icon-only" name="arrow-undo-outline"></ion-icon>
-          </ion-button>
-        </ion-item>
-        <ion-item-options side="end">
-          <ion-item-option color="primary" (click)="openEdit(bill)">
-            <ion-icon slot="icon-only" name="pencil-outline"></ion-icon>
-          </ion-item-option>
-          <ion-item-option color="danger" (click)="confirmDelete(bill)">
-            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-          </ion-item-option>
-        </ion-item-options>
-      </ion-item-sliding>
-    </div>
-  </ng-container>
+          <p *ngIf="serverError" class="cf-form-alert" role="alert">{{ serverError }}</p>
 
-  <ion-fab vertical="bottom" horizontal="end" slot="fixed">
-    <ion-fab-button color="primary" (click)="openAdd()">
-      <ion-icon name="add"></ion-icon>
-    </ion-fab-button>
-  </ion-fab>
+          <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block" [disabled]="busy">
+            {{ busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Agregar a la agenda' }}
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+        </form>
+      </section>
+    </ng-template>
+  </ion-modal>
 </ion-content>
-
-<!-- Modal nuevo/editar -->
-<ion-modal [isOpen]="showModal" (didDismiss)="closeModal()">
-  <ng-template>
-    <ion-header>
-      <ion-toolbar color="primary">
-        <ion-title>{{ editingId ? 'Editar pago' : 'Nuevo pago' }}</ion-title>
-        <ion-buttons slot="end">
-          <ion-button (click)="closeModal()">
-            <ion-icon slot="icon-only" name="close-outline"></ion-icon>
-          </ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
-    <ion-content class="ion-padding">
-      <form [formGroup]="form" (ngSubmit)="onSave()">
-        <ion-list lines="none">
-          <ion-item>
-            <ion-label position="stacked">Nombre *</ion-label>
-            <ion-input formControlName="name" placeholder="Ej: Arriendo, Netflix…"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Monto *</ion-label>
-            <ion-input type="number" formControlName="amount" placeholder="0"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Día de pago *</ion-label>
-            <ion-input type="number" formControlName="dueDay" placeholder="1 - 31"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Categoría</ion-label>
-            <ion-select formControlName="categoryId" placeholder="Sin categoría (opcional)">
-              <ion-select-option value="">Sin categoría</ion-select-option>
-              <ion-select-option *ngFor="let cat of categories" [value]="cat._id">{{ cat.name }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item lines="none">
-            <ion-button fill="clear" size="small" color="primary" (click)="quickNewCategory()">
-              <ion-icon slot="start" name="add-circle-outline"></ion-icon>
-              Nueva categoría
-            </ion-button>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Notas</ion-label>
-            <ion-input formControlName="notes" placeholder="Opcional"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label>🔄 Pago recurrente</ion-label>
-            <ion-checkbox slot="end" formControlName="isRecurring"></ion-checkbox>
-          </ion-item>
-        </ion-list>
-
-        <ion-button expand="block" type="submit" color="primary" class="ion-margin-top" [disabled]="form.invalid">
-          <ion-icon name="save-outline" slot="start"></ion-icon>
-          Guardar
-        </ion-button>
-      </form>
-    </ion-content>
-  </ng-template>
-</ion-modal>

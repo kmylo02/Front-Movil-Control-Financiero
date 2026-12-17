@@ -1,236 +1,351 @@
-import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { AlertController, ToastController } from '@ionic/angular';
-import { forkJoin, of } from 'rxjs';
-import { catchError, timeout, finalize } from 'rxjs/operators';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { BillItem, Category, MONTH_NAMES } from '../../core/models';
 import { BillItemsService } from '../../core/services/bill-items.service';
 import { CategoriesService } from '../../core/services/categories.service';
-import { BillItem, Category, MONTH_NAMES } from '../../core/models';
+import { apiErrorMessage } from '../../core/utils/api-error';
+import {
+  AgendaBill,
+  AgendaTab,
+  BillFormErrors,
+  MAX_BILL_NAME,
+  agendaTotals,
+  billCategory,
+  billState,
+  dayRef,
+  defaultBillDate,
+  groupAgenda,
+  hasBillErrors,
+  monthBounds,
+  monthWord,
+  stateLabel,
+  tabCounts,
+  validateBill,
+} from '../../core/utils/agenda';
+import { formatAmountInput, formatMoney, parseAmount, shiftMonth } from '../../core/utils/movements';
 
+type Sheet = 'actions' | 'confirm' | 'form' | null;
+
+/**
+ * Agenda de pagos (§4, móvil): totales y avance, pestañas Por pagar / Pagados / Todos, lista
+ * Vencidos / Próximos / Pagados con "Marcar pagado" en cada fila. Tocar la fila abre una hoja
+ * con Editar / Eliminar; el formulario y la confirmación también son hojas inferiores.
+ */
 @Component({
   selector: 'app-agenda',
   templateUrl: './agenda.page.html',
+  styleUrls: ['./agenda.page.scss'],
   standalone: false,
 })
 export class AgendaPage implements OnInit {
-  bills: BillItem[]     = [];
+  @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
+
+  readonly formatMoney = formatMoney;
+  readonly maxName = MAX_BILL_NAME;
+  today = dayRef();
+
+  year = this.today.year;
+  month = this.today.month;
+
+  bills: AgendaBill[] = [];
   categories: Category[] = [];
-  isLoading = true;
-  showModal = false;
-  editingId: string | null = null;
-  form!: FormGroup;
+  loading = true;
+  loadFailed = false;
+  private loadSeq = 0;
 
-  today    = new Date();
-  year     = this.today.getFullYear();
-  month    = this.today.getMonth() + 1;
-  todayDay = this.today.getDate();
-  dayFilter: number | null = null;
+  tab: AgendaTab = 'pending';
+  busyId: string | null = null;
+  bringing = false;
 
-  get monthName() { return MONTH_NAMES[this.month - 1]; }
+  sheet: Sheet = null;
+  selected: AgendaBill | null = null;
+  editing: AgendaBill | null = null;
+  busy = false;
+  ok = '';
+  errorMsg = '';
 
-  get activeDays(): number[] {
-    const days = [...new Set(this.bills.map(b => b.dueDay))];
-    return days.sort((a, b) => a - b);
-  }
-
-  get filteredBills(): BillItem[] {
-    const base = this.dayFilter !== null
-      ? this.bills.filter(b => b.dueDay === this.dayFilter)
-      : this.bills;
-    return [...base].sort((a, b) => {
-      if (a.status === b.status) return a.dueDay - b.dueDay;
-      return a.status === 'pending' ? -1 : 1;
-    });
-  }
-
-  get pending()   { return this.filteredBills.filter(b => b.status === 'pending'); }
-  get paid()      { return this.filteredBills.filter(b => b.status === 'paid'); }
-  get totalPending() { return this.pending.reduce((s, b) => s + b.amount, 0); }
-  get totalPaid()    { return this.paid.reduce((s, b) => s + b.amount, 0); }
-  get paidPercent()  {
-    const total = this.filteredBills.reduce((s, b) => s + b.amount, 0);
-    return total > 0 ? Math.round((this.totalPaid / total) * 100) : 0;
-  }
-
-  trackById(_: number, item: { _id: string }) { return item._id; }
-
-  setDayFilter(day: number | null) {
-    this.dayFilter = this.dayFilter === day ? null : day;
-  }
-
-  billCountForDay(day: number): number {
-    return this.bills.filter(b => b.dueDay === day).length;
-  }
-
-  isOverdue(bill: BillItem): boolean {
-    return bill.status === 'pending'
-      && this.year === this.today.getFullYear()
-      && this.month === this.today.getMonth() + 1
-      && bill.dueDay < this.todayDay;
-  }
-
-  isDueToday(bill: BillItem): boolean {
-    return bill.status === 'pending'
-      && this.year === this.today.getFullYear()
-      && this.month === this.today.getMonth() + 1
-      && bill.dueDay === this.todayDay;
-  }
+  fName = '';
+  fAmount = '';
+  fDate = '';
+  fCategory = '';
+  fRepeat = false;
+  fPaid = false;
+  tried = false;
+  serverError = '';
 
   constructor(
-    private billItemsService: BillItemsService,
-    private categoriesService: CategoriesService,
-    private fb: FormBuilder,
-    private alertCtrl: AlertController,
-    private toastCtrl: ToastController,
+    private readonly api: BillItemsService,
+    private readonly categoriesApi: CategoriesService,
+    private readonly title: Title,
   ) {}
 
-  ngOnInit() { this.buildForm(); this.loadData(); }
-  ionViewWillEnter() { this.loadData(); }
-
-  buildForm(bill?: BillItem) {
-    const catId = bill?.categoryId
-      ? (typeof bill.categoryId === 'object' ? (bill.categoryId as Category)._id : bill.categoryId)
-      : '';
-    this.form = this.fb.group({
-      name:        [bill?.name ?? '',          Validators.required],
-      amount:      [bill?.amount ?? null,       [Validators.required, Validators.min(0)]],
-      categoryId:  [catId,                     ''],
-      dueDay:      [bill?.dueDay ?? this.todayDay, [Validators.required, Validators.min(1), Validators.max(31)]],
-      isRecurring: [bill?.isRecurring ?? false],
-      notes:       [bill?.notes ?? ''],
-    });
+  ngOnInit(): void {
+    this.title.setTitle('Agenda de pagos · Control Financiero');
   }
 
-  loadData() {
-    this.isLoading = true;
-    forkJoin({
-      bills: this.billItemsService.getByMonth(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      cats:  this.categoriesService.getActive().pipe(timeout(15000), catchError(() => of([]))),
-    }).pipe(
-      finalize(() => { this.isLoading = false; }),
-    ).subscribe({
-      next: ({ bills, cats }) => {
-        this.bills      = bills as BillItem[];
-        this.categories = cats as Category[];
+  ionViewWillEnter(): void {
+    this.today = dayRef(); // Ionic mantiene la página viva: "hoy" se refresca al volver
+    this.categoriesApi.getActive('expense').subscribe({
+      next: list => (this.categories = list),
+      error: () => (this.errorMsg = 'No pudimos cargar las categorías. Recarga para elegir una.'),
+    });
+    this.load();
+  }
+
+  get monthLabel(): string {
+    return `${MONTH_NAMES[this.month - 1]} ${this.year}`;
+  }
+  get totals() {
+    return agendaTotals(this.bills, this.today);
+  }
+  get counts() {
+    return tabCounts(this.bills);
+  }
+  get tabs(): { value: AgendaTab; label: string; count: number }[] {
+    const c = this.counts;
+    return [
+      { value: 'pending', label: 'Por pagar', count: c.pending },
+      { value: 'paid', label: 'Pagados', count: c.paid },
+      { value: 'all', label: 'Todos', count: c.all },
+    ];
+  }
+  get groups() {
+    return groupAgenda(this.bills, this.today, this.tab);
+  }
+  get bounds() {
+    return monthBounds(this.year, this.month);
+  }
+  get errors(): BillFormErrors {
+    return validateBill(
+      { name: this.fName, amount: this.fAmount, date: this.fDate, categoryId: this.fCategory, repeat: this.fRepeat, paid: this.fPaid },
+      this.year,
+      this.month,
+    );
+  }
+  /** Activas, más la categoría actual del pago si ya está inactiva. */
+  get formCategories(): { id: string; name: string }[] {
+    const list = this.categories.map(c => ({ id: c._id, name: c.name }));
+    const current = this.editing ? billCategory(this.editing) : null;
+    if (current && !list.some(c => c.id === current._id)) list.push({ id: current._id, name: `${current.name} (inactiva)` });
+    return list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }
+  get emptyText(): string {
+    if (this.tab === 'paid') return 'Aún no has marcado pagos este mes.';
+    if (this.tab === 'pending' && this.bills.length > 0) return 'Todo al día. No tienes pagos pendientes.';
+    return `Aún no hay pagos en ${this.monthLabel}.`;
+  }
+
+  trackByState = (_: number, g: { state: string }): string => g.state;
+  trackById = (_: number, b: { _id: string }): string => b._id;
+  trackByValue = (_: number, t: { value: string }): string => t.value;
+  trackByCat = (_: number, c: { id: string }): string => c.id;
+
+  state(bill: AgendaBill) {
+    return billState(bill, this.today);
+  }
+  label(bill: AgendaBill): string {
+    return stateLabel(bill, this.today);
+  }
+  catName(bill: AgendaBill): string {
+    return billCategory(bill)?.name ?? 'Sin categoría';
+  }
+  mon(bill: AgendaBill): string {
+    return monthWord(bill.month).slice(0, 3);
+  }
+
+  load(done?: () => void, silent = false): void {
+    const seq = ++this.loadSeq;
+    if (!silent) this.loading = true;
+    this.loadFailed = false;
+    this.api.getByMonth(this.year, this.month).subscribe({
+      next: rows => {
+        if (seq === this.loadSeq) {
+          this.bills = rows as unknown as AgendaBill[];
+          this.loading = false;
+        }
+        done?.();
+      },
+      error: () => {
+        if (seq === this.loadSeq) {
+          this.loading = false;
+          if (silent) this.errorMsg = 'No pudimos actualizar la agenda. Revisa tu conexión.';
+          else this.loadFailed = true;
+        }
+        done?.();
       },
     });
   }
 
-  changeMonth(dir: number) {
-    this.month += dir;
-    if (this.month > 12) { this.month = 1; this.year++; }
-    if (this.month < 1)  { this.month = 12; this.year--; }
-    this.dayFilter = null;
-    this.loadData();
+  refresh(event: Event): void {
+    this.load(() => (event.target as HTMLIonRefresherElement).complete(), true);
   }
 
-  async quickNewCategory(): Promise<void> {
-    const alert = await this.alertCtrl.create({
-      header: 'Nueva categoría',
-      inputs: [{ name: 'name', type: 'text', placeholder: 'Nombre (ej: Servicios)' }],
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Crear',
-          handler: (data) => {
-            if (!data.name?.trim()) return false;
-            this.categoriesService.create({ name: data.name.trim(), type: 'expense', color: '#6366f1', icon: 'calendar' })
-              .subscribe({ next: (cat) => { this.categories = [...this.categories, cat]; this.form.patchValue({ categoryId: cat._id }); } });
-            return true;
-          },
-        },
-      ],
+  changeMonth(delta: number): void {
+    const next = shiftMonth(this.year, this.month, delta);
+    this.year = next.year;
+    this.month = next.month;
+    this.load();
+  }
+
+  // ── Marcar pagado / deshacer ────────────────────────────────────────
+  togglePaid(bill: AgendaBill): void {
+    if (this.busyId) return;
+    this.busyId = bill._id;
+    this.api.setPaid(bill._id, bill.status !== 'paid').subscribe({
+      next: updated => {
+        this.busyId = null;
+        this.bills = this.bills.map(b => (b._id === bill._id ? { ...b, status: updated.status } : b));
+        this.load(undefined, true);
+      },
+      error: (err: unknown) => {
+        this.busyId = null;
+        this.errorMsg = apiErrorMessage(err, 'No se pudo actualizar el pago.');
+        this.ok = '';
+      },
     });
-    await alert.present();
   }
 
-  openAdd() { this.editingId = null; this.buildForm(); this.showModal = true; }
-
-  openEdit(bill: BillItem) {
-    this.editingId = bill._id;
-    this.buildForm(bill);
-    this.showModal = true;
+  // ── Hojas ───────────────────────────────────────────────────────────
+  openActions(bill: AgendaBill): void {
+    this.selected = bill;
+    this.sheet = 'actions';
   }
 
-  closeModal() { this.showModal = false; }
+  closeSheet(): void {
+    if (!this.busy) this.sheet = null;
+  }
 
-  async onSave() {
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    const data = {
-      ...this.form.value,
-      amount: +this.form.value.amount,
-      dueDay: +this.form.value.dueDay,
-      year:   this.year,
-      month:  this.month,
-      categoryId: this.form.value.categoryId || undefined,
+  openNew(): void {
+    this.editing = null;
+    this.fName = '';
+    this.fAmount = '';
+    this.fDate = defaultBillDate(this.year, this.month, this.today);
+    this.fCategory = '';
+    this.fRepeat = false;
+    this.fPaid = false;
+    this.openForm();
+  }
+
+  editSelected(): void {
+    const bill = this.selected;
+    if (!bill) return;
+    this.editing = bill;
+    this.fName = bill.name;
+    this.fAmount = formatAmountInput(String(Math.round(bill.amount)));
+    this.fDate = `${bill.year}-${String(bill.month).padStart(2, '0')}-${String(bill.dueDay).padStart(2, '0')}`;
+    this.fCategory = billCategory(bill)?._id ?? '';
+    this.fRepeat = bill.isRecurring;
+    this.fPaid = bill.status === 'paid';
+    this.openForm();
+  }
+
+  private openForm(): void {
+    this.tried = false;
+    this.serverError = '';
+    this.sheet = 'form';
+    // Si la hoja ya estaba abierta (venimos de las acciones), el foco se perdió con el botón.
+    setTimeout(() => this.focusName(), 350);
+  }
+
+  focusName(): void {
+    this.nameInput?.nativeElement.focus();
+  }
+
+  onAmount(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.fAmount = formatAmountInput(input.value);
+    input.value = this.fAmount;
+    this.serverError = '';
+  }
+
+  save(event: Event): void {
+    event.preventDefault();
+    if (this.busy) return;
+    this.tried = true;
+    if (hasBillErrors(this.errors)) return;
+    const body = {
+      name: this.fName.trim(),
+      amount: parseAmount(this.fAmount),
+      dueDay: Number(this.fDate.slice(8, 10)),
+      year: this.year,
+      month: this.month,
+      isRecurring: this.fRepeat,
+      paid: this.fPaid,
+      notes: this.editing?.notes ?? '',
+      // null = "Sin categoría" (al editar, quita la anterior).
+      categoryId: this.fCategory || null,
     };
-    const req = this.editingId
-      ? this.billItemsService.update(this.editingId, data)
-      : this.billItemsService.create(data);
-    req.subscribe({
-      next: () => { this.showModal = false; this.loadData(); this.showToast('Guardado'); },
-      error: () => this.showToast('Error al guardar', 'danger'),
+    const editing = this.editing;
+    this.busy = true;
+    this.serverError = '';
+    const request = editing ? this.api.update(editing._id, body as Partial<BillItem>) : this.api.create(body as Partial<BillItem>);
+    request.subscribe({
+      next: () => {
+        this.busy = false;
+        this.sheet = null;
+        this.notice(`${editing ? 'Pago actualizado' : 'Pago agregado a la agenda'}: ${body.name} por ${formatMoney(body.amount)}.`);
+        this.load(undefined, true);
+      },
+      error: (err: unknown) => {
+        this.busy = false;
+        this.serverError = apiErrorMessage(err, 'No pudimos guardar. Intenta de nuevo.');
+      },
     });
   }
 
-  toggle(bill: BillItem) {
-    this.billItemsService.toggle(bill._id).subscribe(() => this.loadData());
+  askDelete(): void {
+    this.sheet = 'confirm';
   }
 
-  async confirmDelete(bill: BillItem) {
-    const alert = await this.alertCtrl.create({
-      header: 'Eliminar pago',
-      message: `¿Eliminar "${bill.name}"?`,
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Eliminar', role: 'destructive',
-          handler: () => {
-            this.billItemsService.delete(bill._id).subscribe({
-              next: () => { this.loadData(); this.showToast('Eliminado'); },
-              error: () => this.showToast('Error', 'danger'),
-            });
-          },
-        },
-      ],
+  confirmDelete(): void {
+    const bill = this.selected;
+    if (!bill || this.busy) return;
+    this.busy = true;
+    this.api.delete(bill._id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.sheet = null;
+        this.notice(`Pago eliminado de la agenda: ${bill.name}.`);
+        this.load(undefined, true);
+      },
+      error: (err: unknown) => {
+        this.busy = false;
+        this.sheet = null;
+        this.errorMsg = apiErrorMessage(err, 'No se pudo eliminar. Intenta de nuevo.');
+        this.ok = '';
+      },
     });
-    await alert.present();
   }
 
-  async copyToNextMonth() {
-    const alert = await this.alertCtrl.create({
-      header: 'Copiar recurrentes',
-      message: 'Se copiarán los pagos marcados como recurrentes al siguiente mes.',
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Copiar',
-          handler: () => {
-            this.billItemsService.copyToNextMonth(this.year, this.month).subscribe({
-              next: () => this.showToast('Recurrentes copiados al siguiente mes'),
-              error: () => this.showToast('Error', 'danger'),
-            });
-          },
-        },
-      ],
+  // ── Traer recurrentes ───────────────────────────────────────────────
+  bringRecurring(): void {
+    if (this.bringing) return;
+    this.bringing = true;
+    this.api.bringRecurring(this.year, this.month).subscribe({
+      next: ({ copied }) => {
+        this.bringing = false;
+        this.notice(
+          copied > 0
+            ? `Se agregaron ${copied} ${copied === 1 ? 'pago' : 'pagos'} del mes anterior.`
+            : 'Los pagos recurrentes del mes anterior ya están en esta agenda.',
+        );
+        if (copied > 0) this.load(undefined, true);
+      },
+      error: (err: unknown) => {
+        this.bringing = false;
+        this.errorMsg = apiErrorMessage(err, 'No se pudieron traer los recurrentes.');
+        this.ok = '';
+      },
     });
-    await alert.present();
   }
 
-  catName(bill: BillItem): string {
-    return typeof bill.categoryId === 'object' ? (bill.categoryId as Category).name : '';
+  private notice(text: string): void {
+    this.ok = text;
+    this.errorMsg = '';
   }
 
-  catColor(bill: BillItem): string {
-    return typeof bill.categoryId === 'object' ? (bill.categoryId as Category).color : '#6366f1';
-  }
-
-  formatCurrency(val: number): string {
-    return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val);
-  }
-
-  private async showToast(message: string, color = 'success') {
-    const toast = await this.toastCtrl.create({ message, duration: 2000, color, position: 'bottom' });
-    await toast.present();
+  dismissNotice(): void {
+    this.ok = '';
+    this.errorMsg = '';
   }
 }

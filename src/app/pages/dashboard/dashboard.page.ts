@@ -1,181 +1,189 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, OnInit } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { forkJoin, of } from 'rxjs';
-import { catchError, timeout, finalize } from 'rxjs/operators';
-import { Chart, registerables } from 'chart.js';
-import { AuthService } from '../../core/services/auth.service';
-import { ReportsService } from '../../core/services/reports.service';
+import { catchError } from 'rxjs/operators';
+import { MONTH_NAMES, MonthlySummary } from '../../core/models';
 import { BillItemsService } from '../../core/services/bill-items.service';
-import { ExpensesService } from '../../core/services/expenses.service';
 import { IncomesService } from '../../core/services/incomes.service';
-import { RecurringService } from '../../core/services/recurring.service';
-import { NotificationsService } from '../../core/services/notifications.service';
-import { MonthlySummary, BillItem, Expense, Income, Recurring, YearlySummary, MONTH_NAMES } from '../../core/models';
+import { ReportsService } from '../../core/services/reports.service';
+import { apiErrorMessage } from '../../core/utils/api-error';
+import {
+  AgendaBill,
+  AgendaTab,
+  agendaTotals,
+  availability,
+  billCategory,
+  billState,
+  dayRef,
+  groupAgenda,
+  monthWord,
+  stateLabel,
+  tabCounts,
+} from '../../core/utils/agenda';
+import { formatMoney, shiftMonth } from '../../core/utils/movements';
 
-Chart.register(...registerables);
-
+/**
+ * Resumen (§4, móvil): "Disponible hoy" (saldo anterior + ingresos − gastos pagados), cuánto
+ * quedaría si se paga lo pendiente, avance de pagos y la agenda con pestañas y "Pagar" en cada fila.
+ */
 @Component({
   selector: 'app-dashboard',
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss'],
   standalone: false,
 })
-export class DashboardPage implements OnInit, OnDestroy {
-  @ViewChild('donutCanvas')   donutCanvas!:   ElementRef;
-  @ViewChild('yearBarCanvas') yearBarCanvas!: ElementRef;
+export class DashboardPage implements OnInit {
+  readonly formatMoney = formatMoney;
+  today = dayRef();
 
-  user$        = this.auth.currentUser$;
-  unreadCount$ = this.notifications.unreadCount$;
+  year = this.today.year;
+  month = this.today.month;
 
-  today     = new Date();
-  year      = this.today.getFullYear();
-  month     = this.today.getMonth() + 1;
-  monthName = MONTH_NAMES[this.month - 1];
-  todayDay  = this.today.getDate();
+  loading = true;
+  failed = false;
+  private loadSeq = 0;
 
-  summary:          MonthlySummary | null = null;
-  prevSummary:      MonthlySummary | null = null;
-  agendaBills:      BillItem[]  = [];
-  recentExpenses:   Expense[]   = [];
-  recentIncomes:    Income[]    = [];
-  pendingRecurring: Recurring[] = [];
-  yearly:           YearlySummary | null = null;
-  isLoading = true;
-  private donutChart?:   Chart;
-  private yearBarChart?: Chart;
-
-  get prevMonthYear() { return this.month === 1 ? this.year - 1 : this.year; }
-  get prevMonthNum()  { return this.month === 1 ? 12 : this.month - 1; }
-  get prevMonthName() { return MONTH_NAMES[this.prevMonthNum - 1]; }
-  get isCurrentMonth() { return this.year === this.today.getFullYear() && this.month === this.today.getMonth() + 1; }
-
-  get agendaPending()      { return this.agendaBills.filter(b => b.status === 'pending'); }
-  get agendaPaid()         { return this.agendaBills.filter(b => b.status === 'paid'); }
-  get agendaTotalPending() { return this.agendaPending.reduce((s, b) => s + b.amount, 0); }
-  get agendaTotalPaid()    { return this.agendaPaid.reduce((s, b) => s + b.amount, 0); }
-  get agendaTotal()        { return this.agendaBills.reduce((s, b) => s + b.amount, 0); }
-  get agendaPercent()      { return this.agendaTotal > 0 ? Math.round((this.agendaTotalPaid / this.agendaTotal) * 100) : 0; }
-  get agendaSorted(): BillItem[] {
-    const pending = this.agendaPending.slice().sort((a, b) => a.dueDay - b.dueDay);
-    const paid    = this.agendaPaid.slice().sort((a, b) => a.dueDay - b.dueDay);
-    return [...pending, ...paid];
-  }
-
-  isOverdue(b: BillItem)    { return b.status === 'pending' && this.year === this.today.getFullYear() && this.month === this.today.getMonth() + 1 && b.dueDay < this.todayDay; }
-  isDueToday(b: BillItem)   { return b.status === 'pending' && this.year === this.today.getFullYear() && this.month === this.today.getMonth() + 1 && b.dueDay === this.todayDay; }
-  billCatColor(b: BillItem) { return typeof b.categoryId === 'object' ? (b.categoryId as any).color : '#6366f1'; }
-  billCatName(b: BillItem)  { return typeof b.categoryId === 'object' ? (b.categoryId as any).name  : ''; }
-
-  get totalGastado()      { return (this.summary?.totalExpenses ?? 0) + this.agendaTotalPaid; }
-  get balance()           { return (this.summary?.totalIncomes ?? 0) - this.totalGastado; }
-  get balanceProyectado() { return this.balance - this.agendaTotalPending; }
-  get prevMonthBalance()  { return this.prevSummary?.balance ?? 0; }
-  get totalDisponible()   { return this.prevMonthBalance + this.balance; }
-
-  get budgetPercent() { return this.summary?.budget?.usagePercent ?? 0; }
-  get budgetTotal()   { return this.summary?.budget?.budget?.totalLimit ?? 0; }
-  get budgetColor()   { const p = this.budgetPercent; return p >= 100 ? 'danger' : p >= 80 ? 'warning' : 'success'; }
+  private summary: MonthlySummary | null = null;
+  private prevSummary: MonthlySummary | null = null;
+  bills: AgendaBill[] = [];
+  tab: AgendaTab = 'pending';
+  busyId: string | null = null;
+  errorMsg = '';
 
   constructor(
-    private auth:             AuthService,
-    private reports:          ReportsService,
-    private billItemsService: BillItemsService,
-    private expensesService:  ExpensesService,
-    private incomesService:   IncomesService,
-    private recurringService: RecurringService,
-    private notifications:    NotificationsService,
-    private router:           Router,
+    private readonly reports: ReportsService,
+    private readonly incomesApi: IncomesService,
+    private readonly billsApi: BillItemsService,
+    private readonly title: Title,
   ) {}
 
-  ngOnInit()         { this.loadData(); }
-  ngOnDestroy()      { this.donutChart?.destroy(); this.yearBarChart?.destroy(); }
-  ionViewWillEnter() { this.notifications.getUnreadCount().subscribe(); }
-
-  changeMonth(dir: number) {
-    this.month += dir;
-    if (this.month > 12) { this.month = 1; this.year++; }
-    if (this.month < 1)  { this.month = 12; this.year--; }
-    this.monthName = MONTH_NAMES[this.month - 1];
-    this.loadData();
+  ngOnInit(): void {
+    this.title.setTitle('Resumen · Control Financiero');
   }
 
-  loadData() {
-    this.isLoading = true;
+  ionViewWillEnter(): void {
+    this.today = dayRef(); // Ionic mantiene la página viva: "hoy" se refresca al volver
+    this.load(undefined, this.summary !== null);
+  }
+
+  get monthLabel(): string {
+    return `${MONTH_NAMES[this.month - 1]} ${this.year}`;
+  }
+  get prevMonthName(): string {
+    return MONTH_NAMES[shiftMonth(this.year, this.month, -1).month - 1];
+  }
+  get isCurrentMonth(): boolean {
+    return this.year === this.today.year && this.month === this.today.month;
+  }
+  get totals() {
+    return agendaTotals(this.bills, this.today);
+  }
+  get counts() {
+    return tabCounts(this.bills);
+  }
+  get tabs(): { value: AgendaTab; label: string; count: number }[] {
+    const c = this.counts;
+    return [
+      { value: 'pending', label: 'Por pagar', count: c.pending },
+      { value: 'paid', label: 'Pagados', count: c.paid },
+      { value: 'all', label: 'Todos', count: c.all },
+    ];
+  }
+  get rows(): AgendaBill[] {
+    return groupAgenda(this.bills, this.today, this.tab)
+      .reduce<AgendaBill[]>((all, g) => all.concat(g.bills), [])
+      .slice(0, 8);
+  }
+  get incomesTotal(): number {
+    return this.summary?.totalIncomes ?? 0;
+  }
+  get paidTotal(): number {
+    return (this.summary?.totalExpenses ?? 0) + this.totals.paid;
+  }
+  get previousBalance(): number {
+    return this.prevSummary?.balance ?? 0;
+  }
+  get avail() {
+    return availability(this.previousBalance, this.incomesTotal, this.paidTotal, this.totals.pending);
+  }
+  get emptyText(): string {
+    if (this.bills.length === 0) return `Aún no hay pagos en ${this.monthLabel}.`;
+    return this.tab === 'paid' ? 'Aún no has marcado pagos este mes.' : 'Todo al día. No tienes pagos pendientes.';
+  }
+
+  trackByValue = (_: number, t: { value: string }): string => t.value;
+  trackById = (_: number, b: { _id: string }): string => b._id;
+
+  state(bill: AgendaBill) {
+    return billState(bill, this.today);
+  }
+  label(bill: AgendaBill): string {
+    return stateLabel(bill, this.today);
+  }
+  catName(bill: AgendaBill): string {
+    return billCategory(bill)?.name ?? 'Sin categoría';
+  }
+  mon(bill: AgendaBill): string {
+    return monthWord(bill.month).slice(0, 3);
+  }
+  money(n: number): string {
+    return `${n < 0 ? '− ' : ''}${formatMoney(n)}`;
+  }
+
+  load(done?: () => void, silent = false): void {
+    const seq = ++this.loadSeq;
+    if (!silent) this.loading = true;
+    this.failed = false;
+    const prev = shiftMonth(this.year, this.month, -1);
     forkJoin({
-      summary:          this.reports.getMonthly(this.year, this.month).pipe(timeout(15000), catchError(() => of(null))),
-      prevSummary:      this.reports.getMonthly(this.prevMonthYear, this.prevMonthNum).pipe(timeout(15000), catchError(() => of(null))),
-      bills:            this.billItemsService.getByMonth(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      expenses:         this.expensesService.getAll(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      incomes:          this.incomesService.getAll(this.year, this.month).pipe(timeout(15000), catchError(() => of([]))),
-      pendingRecurring: this.recurringService.getPending().pipe(timeout(15000), catchError(() => of([]))),
-      yearly:           this.reports.getYearly(this.year).pipe(timeout(15000), catchError(() => of(null))),
-    }).pipe(
-      finalize(() => { this.isLoading = false; }),
-    ).subscribe({
-      next: ({ summary, prevSummary, bills, expenses, incomes, pendingRecurring, yearly }) => {
-        this.summary          = summary as MonthlySummary | null;
-        this.prevSummary      = prevSummary as MonthlySummary | null;
-        this.agendaBills      = bills as BillItem[];
-        this.recentExpenses   = (expenses as Expense[]).slice(0, 5);
-        this.recentIncomes    = (incomes as Income[]).slice(0, 5);
-        this.pendingRecurring = pendingRecurring as Recurring[];
-        this.yearly           = yearly as YearlySummary | null;
-        setTimeout(() => { this.renderDonut(); this.renderYearBar(); }, 100);
+      summary: this.reports.getMonthly(this.year, this.month).pipe(catchError(() => of(null))),
+      prevSummary: this.reports.getMonthly(prev.year, prev.month).pipe(catchError(() => of(null))),
+      bills: this.billsApi.getByMonth(this.year, this.month).pipe(catchError(() => of(null))),
+    }).subscribe(r => {
+      done?.();
+      if (seq !== this.loadSeq) return;
+      this.loading = false;
+      // Sin resumen o sin agenda no hay números confiables que mostrar.
+      if (!r.summary || !r.prevSummary || !r.bills) {
+        if (this.summary === null) this.failed = true;
+        else this.errorMsg = 'No pudimos actualizar el resumen. Revisa tu conexión.';
+        return;
+      }
+      this.errorMsg = '';
+      this.summary = r.summary;
+      this.prevSummary = r.prevSummary;
+      this.bills = r.bills as unknown as AgendaBill[];
+    });
+  }
+
+  refresh(event: Event): void {
+    this.load(() => (event.target as HTMLIonRefresherElement).complete(), true);
+  }
+
+  changeMonth(delta: number): void {
+    const next = shiftMonth(this.year, this.month, delta);
+    this.year = next.year;
+    this.month = next.month;
+    this.summary = null;
+    this.load();
+  }
+
+  togglePaid(bill: AgendaBill): void {
+    if (this.busyId) return;
+    this.busyId = bill._id;
+    this.billsApi.setPaid(bill._id, bill.status !== 'paid').subscribe({
+      next: () => {
+        this.busyId = null;
+        this.load(undefined, true); // los totales dependen del estado: se recalcula todo
+      },
+      error: (err: unknown) => {
+        this.busyId = null;
+        this.errorMsg = apiErrorMessage(err, 'No se pudo actualizar el pago.');
       },
     });
   }
 
-  toggleBill(bill: BillItem) {
-    this.billItemsService.toggle(bill._id).subscribe(() => {
-      this.billItemsService.getByMonth(this.year, this.month)
-        .subscribe(bills => { this.agendaBills = bills; });
-    });
+  dismissError(): void {
+    this.errorMsg = '';
   }
-
-  private renderYearBar() {
-    if (!this.yearBarCanvas || !this.yearly) return;
-    this.yearBarChart?.destroy();
-    const labels = MONTH_NAMES.map(m => m.substring(0, 3));
-    this.yearBarChart = new Chart(this.yearBarCanvas.nativeElement, {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [
-          { label: 'Ingresos', data: this.yearly.months.map(m => m.incomes),  backgroundColor: '#22c55e', borderRadius: 4 },
-          { label: 'Gastos',   data: this.yearly.months.map(m => m.expenses), backgroundColor: '#ef4444', borderRadius: 4 },
-        ],
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
-        scales: { y: { beginAtZero: true } },
-      },
-    });
-  }
-
-  private renderDonut() {
-    if (!this.donutCanvas || !this.summary?.byCategory?.length) return;
-    this.donutChart?.destroy();
-    this.donutChart = new Chart(this.donutCanvas.nativeElement, {
-      type: 'doughnut',
-      data: {
-        labels:   this.summary.byCategory.map(c => c.category?.name || ''),
-        datasets: [{
-          data:            this.summary.byCategory.map(c => c.total),
-          backgroundColor: this.summary.byCategory.map((c: any) => c.category?.color ?? '#6366f1'),
-          borderWidth: 0,
-        }],
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12 } } },
-        cutout: '68%',
-      },
-    });
-  }
-
-  expCatColor(e: Expense): string { return typeof e.categoryId === 'object' ? (e.categoryId as any).color ?? '#ef4444' : '#ef4444'; }
-  incCatColor(i: Income):  string { return typeof i.categoryId === 'object' ? (i.categoryId as any).color ?? '#22c55e' : '#22c55e'; }
-
-  logout() { this.auth.logout(); this.router.navigateByUrl('/auth/login', { replaceUrl: true }); }
 }
