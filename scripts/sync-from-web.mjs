@@ -52,6 +52,8 @@ const FILES = [
   ['src/app/core/utils/movements.spec.ts', 'src/app/core/utils/movements.spec.ts'],
   ['src/app/core/utils/agenda.ts', 'src/app/core/utils/agenda.ts'],
   ['src/app/core/utils/agenda.spec.ts', 'src/app/core/utils/agenda.spec.ts'],
+  ['src/app/core/utils/recurring.ts', 'src/app/core/utils/recurring.ts'],
+  ['src/app/core/utils/recurring.spec.ts', 'src/app/core/utils/recurring.spec.ts'],
   ['src/app/core/utils/categories.spec.ts', 'src/app/core/utils/categories.spec.ts'],
 ];
 

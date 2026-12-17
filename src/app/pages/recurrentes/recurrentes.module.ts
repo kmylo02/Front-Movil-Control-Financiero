@@ -1,12 +1,12 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { RecurrentesPageRoutingModule } from './recurrentes-routing.module';
 import { RecurrentesPage } from './recurrentes.page';
+import { IconComponent } from '../../shared/ui/icon.component';
 
 @NgModule({
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, IonicModule, RecurrentesPageRoutingModule],
+  imports: [CommonModule, IonicModule, RecurrentesPageRoutingModule, IconComponent],
   declarations: [RecurrentesPage],
 })
 export class RecurrentesPageModule {}
