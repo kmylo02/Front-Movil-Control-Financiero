@@ -26,6 +26,10 @@ const routes: Routes = [
         loadChildren: () => import('../pages/recurrentes/recurrentes.module').then(m => m.RecurrentesPageModule),
       },
       {
+        path: 'presupuesto',
+        loadChildren: () => import('../pages/presupuesto/presupuesto.module').then(m => m.PresupuestoPageModule),
+      },
+      {
         path: 'reportes',
         loadChildren: () => import('../pages/reportes/reportes.module').then(m => m.ReportesPageModule),
       },

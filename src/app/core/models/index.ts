@@ -39,20 +39,34 @@ export interface Budget {
   categoryLimits: CategoryLimit[];
 }
 export interface BudgetSummary {
-  budget: Budget | null; totalSpent: number;
-  remaining: number | null; usagePercent: number | null;
-  categoryBreakdown: { categoryId: Category; limit: number; spent: number; remaining: number; usagePercent: number }[];
+  budget: Budget | null;
+  /** Todo lo gastado: movimientos más pagos de agenda pagados. */
+  totalSpent: number;
+  /** Lo que falta por pagar en la agenda del mes. */
+  totalPending: number;
+  projected: number;
+  remaining: number | null; usagePercent: number | null; projectedPercent: number | null;
+  categoryBreakdown: {
+    categoryId: Category | null; limit: number; spent: number; pending: number;
+    remaining: number; usagePercent: number; projectedPercent: number;
+  }[];
 }
 export interface MonthlySummary {
-  year: number; month: number; totalExpenses: number; agendaTotalPaid: number; totalGastado: number;
+  year: number; month: number; totalExpenses: number; agendaTotalPaid: number; agendaTotalPending: number; totalGastado: number;
   totalIncomes: number; balance: number;
   byCategory: { category: Category; total: number; count: number }[];
   budget: BudgetSummary;
 }
-export interface MonthData { month: number; expenses: number; incomes: number; balance: number; }
+export interface MonthData {
+  month: number;
+  /** Gastos totales del mes: movimientos más pagos de agenda pagados. */
+  expenses: number; movementExpenses: number; agendaPaid: number;
+  incomes: number; balance: number; savingsRate: number | null;
+}
 export interface YearlySummary {
   year: number; months: MonthData[]; totalExpenses: number; totalIncomes: number;
-  balance: number; averageMonthlyExpense: number; averageMonthlyIncome: number;
+  balance: number; savingsRate: number | null; activeMonths: number;
+  averageMonthlyExpense: number; averageMonthlyIncome: number;
 }
 export interface MonthComparison {
   current: { year: number; month: number; expenses: number; agendaTotalPaid: number; totalGastado: number; incomes: number; balance: number };

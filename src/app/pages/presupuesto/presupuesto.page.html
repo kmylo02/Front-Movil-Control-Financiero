@@ -1,0 +1,193 @@
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <header class="top">
+    <h1 class="top__title">Presupuesto</h1>
+    <p class="top__lead">{{ subtitle }}</p>
+  </header>
+
+  <p *ngIf="ok" class="ok" role="status">
+    <span>{{ ok }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissNotice()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+  <p *ngIf="errorMsg" class="ok ok--error" role="alert">
+    <span>{{ errorMsg }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissNotice()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+
+  <div class="body">
+    <p *ngIf="loading" class="state" role="status">Cargando…</p>
+
+    <div *ngIf="!loading && loadFailed" class="state state--error" role="alert">
+      <p>No pudimos cargar el presupuesto.</p>
+      <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="load()">Reintentar</button>
+    </div>
+
+    <ng-container *ngIf="!loading && !loadFailed && summary">
+      <section class="total" aria-label="Presupuesto total">
+        <label class="total__label" for="pm-l">Límite de gasto del mes</label>
+        <div class="cf-amount">
+          <span class="cf-amount__prefix" aria-hidden="true">$</span>
+          <input
+            id="pm-l"
+            class="cf-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="0"
+            [value]="limitText"
+            [readOnly]="savingLimit"
+            [attr.aria-busy]="savingLimit"
+            [attr.aria-invalid]="limitError ? 'true' : null"
+            [attr.aria-describedby]="limitError ? 'pm-l-err' : 'pm-l-hint'"
+            (input)="onLimitInput($event)"
+            (change)="commitLimit()"
+            (keyup.enter)="commitLimit()"
+          />
+        </div>
+        <span *ngIf="limitError" id="pm-l-err" class="total__error" role="alert">{{ limitError }}</span>
+        <span *ngIf="!limitError" id="pm-l-hint" class="total__hint" role="status">
+          {{ savingLimit ? 'Guardando…' : limitSaved ? 'Guardado.' : 'Escribe un monto: todo se recalcula al instante.' }}
+        </span>
+
+        <ng-container *ngIf="showHeadline">
+          <div class="stats">
+            <span class="stat"><span class="stat__label">Gastado</span><strong class="cf-num stat__value">{{ formatMoney(summary.budget.totalSpent) }}</strong></span>
+            <span class="stat"><span class="stat__label">Por pagar</span><strong class="cf-num stat__value">{{ formatMoney(summary.budget.totalPending) }}</strong></span>
+            <span class="stat">
+              <span class="stat__label">{{ headline.leftLabel }}</span>
+              <strong class="cf-num stat__value" [class.stat__value--over]="headline.over">{{ formatMoney(headline.left) }}</strong>
+            </span>
+          </div>
+          <div class="bar" role="img" [attr.aria-label]="headline.barAria">
+            <div class="bar__proj" [style.width.%]="headline.projPct"></div>
+            <div class="bar__spent" [style.width.%]="headline.spentPct"></div>
+          </div>
+          <div class="bar__legend">
+            <span>{{ headline.spentPct }}% gastado</span>
+            <span>{{ headline.projPct }}% si pagas la agenda</span>
+          </div>
+        </ng-container>
+      </section>
+
+      <section class="cats" aria-labelledby="pm-cats">
+        <div class="cats__head">
+          <h2 id="pm-cats" class="cats__title">Límites por categoría</h2>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" [disabled]="!hasBudget || savingLimit" (click)="openNew()">
+            <cf-icon name="plus" [size]="16" [strokeWidth]="2" />
+            Agregar
+          </button>
+        </div>
+
+        <p *ngIf="!hasBudget" class="state" role="status">Define primero el límite del mes para agregar límites por categoría.</p>
+        <p *ngIf="hasBudget && rows.length === 0" class="state" role="status">
+          Aún no tienes límites por categoría. Ponle un tope a las categorías donde más gastas.
+        </p>
+
+        <ul *ngIf="rows.length > 0" class="rows">
+          <li *ngFor="let row of rows; trackBy: trackById" class="rows__item">
+            <button
+              type="button"
+              class="row"
+              [attr.aria-label]="'Editar límite de ' + row.name + '. ' + row.status"
+              (click)="openEdit(row)"
+            >
+              <span class="row__top">
+                <span class="row__name">{{ row.name }}</span>
+                <span class="cf-num row__amounts"><strong>{{ formatMoney(row.spent) }}</strong> <span class="row__of">de {{ formatMoney(row.limit) }}</span></span>
+              </span>
+              <span class="bar bar--thin" aria-hidden="true">
+                <span class="bar__proj" [style.width.%]="row.projW"></span>
+                <span class="bar__spent" [class.bar__spent--over]="row.kind === 'over'" [style.width.%]="row.spentW"></span>
+              </span>
+              <span class="row__status" [ngClass]="'row__status--' + row.kind">{{ row.status }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </ng-container>
+  </div>
+
+  <ion-modal
+    class="cf-sheet"
+    [isOpen]="sheet !== null"
+    [initialBreakpoint]="1"
+    [breakpoints]="[0, 1]"
+    [canDismiss]="!busy"
+    (didPresent)="sheet === 'form' && !editing ? focusFirst() : null"
+    (didDismiss)="sheet = null"
+  >
+    <ng-template>
+      <section class="sheet" [ngSwitch]="sheet">
+        <form *ngSwitchCase="'form'" class="sheet__form" novalidate (submit)="save($event)">
+          <h2 class="sheet__title">{{ editing ? 'Editar límite' : 'Agregar límite' }}</h2>
+          <p class="sheet__text">El tope de gasto de una categoría este mes.</p>
+
+          <div class="cf-field">
+            <label class="cf-label" for="pm-c">Categoría</label>
+            <select
+              #catSelect
+              id="pm-c"
+              class="cf-select"
+              [disabled]="editing !== null"
+              [attr.aria-invalid]="tried && catError ? 'true' : null"
+              [attr.aria-describedby]="tried && catError ? 'pm-c-err' : null"
+              (change)="fCat = $any($event.target).value; serverError = ''"
+            >
+              <option value="" [selected]="!fCat">Elige una categoría</option>
+              <option *ngFor="let c of available; trackBy: trackByCat" [value]="c.id" [selected]="fCat === c.id">{{ c.name }}</option>
+            </select>
+            <span *ngIf="tried && catError" id="pm-c-err" class="cf-field-error" role="alert">{{ catError }}</span>
+          </div>
+
+          <div class="cf-field">
+            <label class="cf-label" for="pm-a">Límite del mes</label>
+            <div class="cf-amount">
+              <span class="cf-amount__prefix" aria-hidden="true">$</span>
+              <input
+                id="pm-a"
+                class="cf-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                [value]="fLimit"
+                [attr.aria-invalid]="tried && amountError ? 'true' : null"
+                [attr.aria-describedby]="tried && amountError ? 'pm-a-err' : null"
+                (input)="onFormLimit($event)"
+              />
+            </div>
+            <span *ngIf="tried && amountError" id="pm-a-err" class="cf-field-error" role="alert">{{ amountError }}</span>
+          </div>
+
+          <p *ngIf="serverError" class="cf-form-alert" role="alert">{{ serverError }}</p>
+
+          <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block" [disabled]="busy">
+            {{ busy ? 'Guardando…' : 'Guardar' }}
+          </button>
+          <button *ngIf="editing" type="button" class="cf-btn cf-btn--danger cf-btn--lg cf-btn--block" [disabled]="busy" (click)="askRemove()">Quitar límite</button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+        </form>
+
+        <div *ngSwitchCase="'confirm'" role="alertdialog" aria-labelledby="pm-conf" aria-describedby="pm-conf-d" class="sheet__confirm">
+          <h2 class="sheet__title" id="pm-conf">¿Quitar este límite?</h2>
+          <p class="sheet__text" id="pm-conf-d">La categoría dejará de contar contra tu presupuesto. Tus gastos no se tocan.</p>
+          <p class="sheet__detail">
+            <span>{{ editing?.name }}</span>
+            <strong class="cf-num">{{ editing ? formatMoney(editing.limit) : '' }}</strong>
+          </p>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+          <button type="button" class="cf-btn cf-btn--danger cf-btn--lg cf-btn--block" [disabled]="busy" (click)="confirmRemove()">
+            {{ busy ? 'Quitando…' : 'Quitar límite' }}
+          </button>
+        </div>
+      </section>
+    </ng-template>
+  </ion-modal>
+</ion-content>

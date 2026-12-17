@@ -10,7 +10,7 @@ import { LOGOUT_ROLE, MoreLink, MoreSheetComponent } from './more-sheet.componen
 const MORE_LINKS: readonly MoreLink[] = [
   { path: '/tabs/ingresos', label: 'Ingresos', icon: 'arrow-down-left' },
   { path: '/tabs/recurrentes', label: 'Recurrentes', icon: 'repeat' },
-  // TODO(Fase 7): Presupuesto { path: '/tabs/presupuesto', icon: 'target' } cuando exista la página.
+  { path: '/tabs/presupuesto', label: 'Presupuesto', icon: 'target' },
   { path: '/tabs/reportes', label: 'Reportes', icon: 'bar-chart' },
   { path: '/tabs/categorias', label: 'Categorías', icon: 'tag' },
   // TODO(Fase 8): Notificaciones { path: '/tabs/notificaciones', icon: 'bell' } con su contador.

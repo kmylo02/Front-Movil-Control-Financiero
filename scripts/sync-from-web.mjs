@@ -54,6 +54,10 @@ const FILES = [
   ['src/app/core/utils/agenda.spec.ts', 'src/app/core/utils/agenda.spec.ts'],
   ['src/app/core/utils/recurring.ts', 'src/app/core/utils/recurring.ts'],
   ['src/app/core/utils/recurring.spec.ts', 'src/app/core/utils/recurring.spec.ts'],
+  ['src/app/core/utils/budget.ts', 'src/app/core/utils/budget.ts'],
+  ['src/app/core/utils/budget.spec.ts', 'src/app/core/utils/budget.spec.ts'],
+  ['src/app/core/utils/reports.ts', 'src/app/core/utils/reports.ts'],
+  ['src/app/core/utils/reports.spec.ts', 'src/app/core/utils/reports.spec.ts'],
   ['src/app/core/utils/categories.spec.ts', 'src/app/core/utils/categories.spec.ts'],
 ];
 

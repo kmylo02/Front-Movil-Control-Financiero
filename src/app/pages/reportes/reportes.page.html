@@ -1,270 +1,97 @@
-<ion-header>
-  <ion-toolbar color="warning">
-    <ion-title>Reportes</ion-title>
-  </ion-toolbar>
-  <ion-toolbar>
-    <ion-segment [value]="selectedSegment" (ionChange)="onSegmentChange($event)">
-      <ion-segment-button value="reportes">
-        <ion-label>Reportes</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="presupuesto">
-        <ion-label>Presupuesto</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="anual">
-        <ion-label>Anual</ion-label>
-      </ion-segment-button>
-    </ion-segment>
-  </ion-toolbar>
-</ion-header>
-
-<ion-content>
-  <ion-refresher slot="fixed" (ionRefresh)="loadData(); $event.target.complete()">
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <div class="month-nav ion-padding-horizontal">
-    <ion-button fill="clear" size="small" (click)="prevMonth()">
-      <ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon>
-    </ion-button>
-    <span class="month-title">{{ monthName }} {{ year }}</span>
-    <ion-button fill="clear" size="small" (click)="nextMonth()">
-      <ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon>
-    </ion-button>
-  </div>
+  <header class="top">
+    <h1 class="top__title">Reportes {{ year }}</h1>
+    <div class="years" role="group" aria-label="Año">
+      <button
+        *ngFor="let y of yearOptions; trackBy: trackByYear"
+        type="button"
+        class="years__tab"
+        [attr.aria-pressed]="y === year"
+        (click)="pickYear(y)"
+      >
+        {{ y }}
+      </button>
+    </div>
+  </header>
 
-  <div *ngIf="isLoading" class="ion-text-center ion-padding">
-    <ion-spinner name="crescent" color="warning"></ion-spinner>
-  </div>
+  <div class="body">
+    <p *ngIf="loading" class="state" role="status">Cargando…</p>
 
-  <!-- REPORTES -->
-  <div *ngIf="!isLoading && selectedSegment === 'reportes'">
-
-    <!-- Balance del mes -->
-    <ion-card *ngIf="comparison" class="balance-card">
-      <ion-card-content>
-        <p class="balance-label">Balance {{ monthName }} {{ year }}</p>
-        <h2 class="balance-amount" [class.text-success]="currentBalance >= 0" [class.text-danger]="currentBalance < 0">
-          {{ currentBalance | currency:'COP':'symbol':'1.0-0' }}
-        </h2>
-        <ion-grid class="stat-mini-grid">
-          <ion-row>
-            <ion-col>
-              <div class="stat-mini">
-                <ion-icon name="trending-up-outline" color="success"></ion-icon>
-                <span class="stat-mini-val">{{ currentIncomes | currency:'COP':'symbol':'1.0-0' }}</span>
-                <span class="stat-mini-lbl">Ingresos</span>
-              </div>
-            </ion-col>
-            <ion-col>
-              <div class="stat-mini">
-                <ion-icon name="trending-down-outline" color="danger"></ion-icon>
-                <span class="stat-mini-val">{{ currentTotalGastado | currency:'COP':'symbol':'1.0-0' }}</span>
-                <span class="stat-mini-lbl">Gastos + Agenda</span>
-              </div>
-            </ion-col>
-          </ion-row>
-          <ion-row *ngIf="comparison.current.agendaTotalPaid > 0">
-            <ion-col>
-              <div class="breakdown-row">
-                <span>Gastos regulares:</span>
-                <span>{{ comparison.current.expenses | currency:'COP':'symbol':'1.0-0' }}</span>
-              </div>
-              <div class="breakdown-row">
-                <span>Agenda pagada:</span>
-                <span>{{ comparison.current.agendaTotalPaid | currency:'COP':'symbol':'1.0-0' }}</span>
-              </div>
-            </ion-col>
-          </ion-row>
-        </ion-grid>
-      </ion-card-content>
-    </ion-card>
-
-    <!-- Comparativa chart -->
-    <ion-card *ngIf="comparison">
-      <ion-card-header>
-        <ion-card-subtitle>Comparativa de gastos totales</ion-card-subtitle>
-      </ion-card-header>
-      <ion-card-content>
-        <canvas #barCanvas style="max-height: 220px;"></canvas>
-      </ion-card-content>
-    </ion-card>
-
-    <ion-card *ngIf="comparison as c">
-      <ion-card-header><ion-card-subtitle>Variaciones vs gastos totales</ion-card-subtitle></ion-card-header>
-      <ion-card-content>
-        <ion-grid>
-          <ion-row>
-            <ion-col size="6" class="ion-text-center">
-              <p class="stat-lbl">vs Mes anterior</p>
-              <ion-badge [color]="diffColor(c.current.totalGastado, c.previousMonth.totalGastado)">
-                {{ diffPercent(c.current.totalGastado, c.previousMonth.totalGastado) }}
-              </ion-badge>
-            </ion-col>
-            <ion-col size="6" class="ion-text-center">
-              <p class="stat-lbl">vs Año anterior</p>
-              <ion-badge [color]="diffColor(c.current.totalGastado, c.sameMonthLastYear.totalGastado)">
-                {{ diffPercent(c.current.totalGastado, c.sameMonthLastYear.totalGastado) }}
-              </ion-badge>
-            </ion-col>
-          </ion-row>
-        </ion-grid>
-      </ion-card-content>
-    </ion-card>
-
-    <ion-card *ngIf="summary?.byCategory?.length">
-      <ion-card-header><ion-card-subtitle>Gastos por categoría</ion-card-subtitle></ion-card-header>
-      <ion-card-content>
-        <ion-item *ngFor="let cat of summary!.byCategory" lines="none">
-          <ion-label>{{ cat.category.name }}</ion-label>
-          <ion-note slot="end">{{ cat.total | currency:'COP':'symbol':'1.0-0' }}</ion-note>
-        </ion-item>
-      </ion-card-content>
-    </ion-card>
-  </div>
-
-  <!-- PRESUPUESTO -->
-  <div *ngIf="!isLoading && selectedSegment === 'presupuesto'" class="ion-padding">
-    <ion-card *ngIf="budgetTotal > 0">
-      <ion-card-header>
-        <ion-card-subtitle>Presupuesto {{ monthName }} {{ year }}</ion-card-subtitle>
-      </ion-card-header>
-      <ion-card-content>
-        <ion-item lines="none">
-          <ion-label>Presupuesto</ion-label>
-          <ion-note slot="end">{{ budgetTotal | currency:'COP':'symbol':'1.0-0' }}</ion-note>
-        </ion-item>
-        <ion-item lines="none">
-          <ion-label>Gastado</ion-label>
-          <ion-note slot="end" color="danger">{{ budgetSpent | currency:'COP':'symbol':'1.0-0' }}</ion-note>
-        </ion-item>
-        <ion-item lines="none">
-          <ion-label>Disponible</ion-label>
-          <ion-note slot="end" [color]="(budgetTotal - budgetSpent) >= 0 ? 'success' : 'danger'">
-            {{ (budgetTotal - budgetSpent) | currency:'COP':'symbol':'1.0-0' }}
-          </ion-note>
-        </ion-item>
-        <ion-progress-bar [value]="budgetPercent / 100" [color]="budgetColor" class="ion-margin-top"></ion-progress-bar>
-        <p class="ion-text-center ion-margin-top">{{ budgetPercent | number:'1.0-0' }}% usado</p>
-      </ion-card-content>
-    </ion-card>
-
-    <ion-card *ngIf="budgetTotal === 0">
-      <ion-card-content class="ion-text-center">
-        <ion-icon name="wallet-outline" size="large" color="medium"></ion-icon>
-        <p color="medium">Sin presupuesto para este mes</p>
-      </ion-card-content>
-    </ion-card>
-
-    <ion-button expand="block" (click)="openBudgetModal()">
-      <ion-icon name="create-outline" slot="start"></ion-icon>
-      {{ budgetTotal > 0 ? 'Editar presupuesto' : 'Establecer presupuesto' }}
-    </ion-button>
-    <ion-button expand="block" color="danger" fill="outline" class="ion-margin-top" *ngIf="budgetTotal > 0" (click)="deleteBudget()">
-      <ion-icon name="trash-outline" slot="start"></ion-icon>
-      Eliminar presupuesto
-    </ion-button>
-  </div>
-
-  <!-- ANUAL -->
-  <div *ngIf="selectedSegment === 'anual'" class="ion-padding">
-    <div *ngIf="isLoadingYearly" class="ion-text-center ion-padding">
-      <ion-spinner name="crescent" color="warning"></ion-spinner>
-      <p>Cargando datos anuales…</p>
+    <div *ngIf="!loading && loadFailed" class="state state--error" role="alert">
+      <p>No pudimos cargar los reportes.</p>
+      <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="load()">Reintentar</button>
     </div>
 
-    <ng-container *ngIf="!isLoadingYearly && yearly">
-      <!-- Resumen anual -->
-      <ion-card class="balance-card">
-        <ion-card-content>
-          <p class="balance-label">Resumen {{ year }}</p>
-          <h2 class="balance-amount" [class.text-success]="yearly.balance >= 0" [class.text-danger]="yearly.balance < 0">
-            {{ yearly.balance | currency:'COP':'symbol':'1.0-0' }}
-          </h2>
-          <ion-grid class="stat-mini-grid">
-            <ion-row>
-              <ion-col>
-                <div class="stat-mini">
-                  <ion-icon name="trending-up-outline" color="success"></ion-icon>
-                  <span class="stat-mini-val">{{ yearly.totalIncomes | currency:'COP':'symbol':'1.0-0' }}</span>
-                  <span class="stat-mini-lbl">Ingresos</span>
-                </div>
-              </ion-col>
-              <ion-col>
-                <div class="stat-mini">
-                  <ion-icon name="trending-down-outline" color="danger"></ion-icon>
-                  <span class="stat-mini-val">{{ yearly.totalExpenses | currency:'COP':'symbol':'1.0-0' }}</span>
-                  <span class="stat-mini-lbl">Gastos</span>
-                </div>
-              </ion-col>
-            </ion-row>
-          </ion-grid>
-        </ion-card-content>
-      </ion-card>
+    <p *ngIf="!loading && !loadFailed && data && !hasData" class="state" role="status">
+      Aún no hay movimientos en {{ year }}. Cuando registres ingresos, gastos o pagos de agenda, aquí verás cómo se mueve tu dinero.
+    </p>
 
-      <!-- Gráfica balance mensual -->
-      <ion-card>
-        <ion-card-header><ion-card-subtitle>Balance mensual {{ year }}</ion-card-subtitle></ion-card-header>
-        <ion-card-content>
-          <canvas #lineCanvas style="max-height: 220px;"></canvas>
-        </ion-card-content>
-      </ion-card>
+    <ng-container *ngIf="!loading && !loadFailed && data && hasData">
+      <section class="hero" aria-label="Totales del año">
+        <span class="hero__label">Balance del año · ahorras {{ rateText(data.savingsRate) }}</span>
+        <strong class="cf-num hero__value" [class.hero__value--neg]="data.balance < 0">{{ formatMoney(data.balance) }}</strong>
+        <div class="hero__cols">
+          <div><span class="hero__label">Ingresos</span><strong class="cf-num">{{ formatMoney(data.totalIncomes) }}</strong></div>
+          <div><span class="hero__label">Gastos</span><strong class="cf-num">{{ formatMoney(data.totalExpenses) }}</strong></div>
+        </div>
+      </section>
 
-      <!-- Gráfica comparativa años -->
-      <ion-card *ngIf="yearComp?.previousYear">
-        <ion-card-header><ion-card-subtitle>Gastos: {{ year }} vs {{ year - 1 }}</ion-card-subtitle></ion-card-header>
-        <ion-card-content>
-          <canvas #yearBarCanvas style="max-height: 220px;"></canvas>
-        </ion-card-content>
-      </ion-card>
+      <section class="card" aria-labelledby="rp-chart">
+        <div class="card__head">
+          <h2 id="rp-chart" class="card__title">Mes a mes</h2>
+          <span class="hint">Toca un mes</span>
+        </div>
+        <div class="chart">
+          <div class="bars">
+            <button
+              *ngFor="let b of chart.bars; trackBy: trackByMonth"
+              type="button"
+              class="bar"
+              [class.bar--on]="sel === b.month"
+              [disabled]="!b.has"
+              [attr.aria-pressed]="sel === b.month"
+              [attr.aria-label]="b.aria"
+              (click)="pickMonth(b.month)"
+            >
+              <span class="bar__cols">
+                <span class="bar__col bar__col--inc" [style.height.%]="b.incPct"></span>
+                <span class="bar__col bar__col--exp" [style.height.%]="b.expPct"></span>
+              </span>
+              <span class="bar__label">{{ b.initial }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="key">
+          <span><i class="key__dot key__dot--inc"></i>Ingresos</span>
+          <span><i class="key__dot key__dot--exp"></i>Gastos</span>
+        </div>
+      </section>
 
-      <!-- Tabla mes a mes -->
-      <ion-card>
-        <ion-card-header><ion-card-subtitle>Detalle por mes</ion-card-subtitle></ion-card-header>
-        <ion-card-content style="padding: 0">
-          <ion-item *ngFor="let m of yearly.months" lines="full">
-            <ion-label>
-              <b>{{ m.month | number:'2.0-0' }} · {{ ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][m.month - 1] }}</b>
-            </ion-label>
-            <div slot="end" style="text-align:right;font-size:12px;line-height:1.6">
-              <div style="color:#4ade80">+{{ m.incomes | currency:'COP':'symbol':'1.0-0' }}</div>
-              <div style="color:#f87171">-{{ m.expenses | currency:'COP':'symbol':'1.0-0' }}</div>
-              <div [style.color]="m.balance >= 0 ? '#4ade80' : '#f87171'"><b>{{ m.balance | currency:'COP':'symbol':'1.0-0' }}</b></div>
-            </div>
-          </ion-item>
-        </ion-card-content>
-      </ion-card>
+      <section class="card" aria-labelledby="rp-month" aria-live="polite">
+        <h2 id="rp-month" class="card__title">{{ selName }}</h2>
+        <ng-container *ngIf="detail as d">
+          <div class="line"><span>Ingresos</span><strong class="cf-num">{{ formatMoney(d.incomes) }}</strong></div>
+          <div class="line"><span>Gastos del día a día</span><strong class="cf-num">{{ formatMoney(d.movementExpenses) }}</strong></div>
+          <div class="line"><span>Pagos de agenda</span><strong class="cf-num">{{ formatMoney(d.agendaPaid) }}</strong></div>
+          <div class="line line--total">
+            <span>Balance</span>
+            <strong class="cf-num" [class.neg]="d.balance < 0">{{ signedMoney(d.balance) }}</strong>
+          </div>
+        </ng-container>
+        <span class="chip" [ngClass]="'chip--' + comparison.tone">
+          {{ comparison.previous === null ? comparison.help : comparison.label + ' gasto que ' + prevName }}
+        </span>
+        <p *ngIf="comparison.previous !== null" class="hint">{{ comparison.help }}</p>
+        <span *ngIf="yearAgo as ya" class="chip" [ngClass]="'chip--' + ((ya.change ?? 0) > 0 ? 'up' : (ya.change ?? 0) < 0 ? 'down' : 'flat')">
+          {{ ya.change === null ? '—' : ya.change > 0 ? '↑ ' + ya.change + '% más' : ya.change < 0 ? '↓ ' + -ya.change + '% menos' : 'Igual' }}
+          que {{ selName.toLowerCase() }} de {{ year - 1 }}
+        </span>
+        <p *ngIf="inProgress" class="note">Mes en curso: faltan pagos de la agenda por registrar.</p>
+      </section>
     </ng-container>
-
-    <div *ngIf="!isLoadingYearly && !yearly" class="ion-text-center ion-padding">
-      <ion-icon name="bar-chart-outline" style="font-size:48px;color:#94a3b8"></ion-icon>
-      <p color="medium">Sin datos para {{ year }}</p>
-    </div>
   </div>
 </ion-content>
-
-<ion-modal [isOpen]="showBudgetModal" (didDismiss)="closeBudgetModal()" [initialBreakpoint]="0.5" [breakpoints]="[0, 0.5]">
-  <ng-template>
-    <ion-header>
-      <ion-toolbar>
-        <ion-title>Presupuesto mensual</ion-title>
-        <ion-buttons slot="end">
-          <ion-button (click)="closeBudgetModal()">
-            <ion-icon slot="icon-only" name="close-outline"></ion-icon>
-          </ion-button>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
-    <ion-content class="ion-padding">
-      <form [formGroup]="budgetForm" (ngSubmit)="saveBudget()">
-        <ion-item>
-          <ion-label position="stacked">Límite total ({{ year }}/{{ month }})</ion-label>
-          <ion-input type="number" formControlName="totalLimit" placeholder="0"></ion-input>
-        </ion-item>
-        <ion-button expand="block" type="submit" class="ion-margin-top" [disabled]="budgetForm.invalid">
-          <ion-icon name="save-outline" slot="start"></ion-icon>
-          Guardar
-        </ion-button>
-      </form>
-    </ion-content>
-  </ng-template>
-</ion-modal>
