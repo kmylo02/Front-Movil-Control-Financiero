@@ -58,6 +58,8 @@ const FILES = [
   ['src/app/core/utils/budget.spec.ts', 'src/app/core/utils/budget.spec.ts'],
   ['src/app/core/utils/reports.ts', 'src/app/core/utils/reports.ts'],
   ['src/app/core/utils/reports.spec.ts', 'src/app/core/utils/reports.spec.ts'],
+  ['src/app/core/utils/notifications.ts', 'src/app/core/utils/notifications.ts'],
+  ['src/app/core/utils/notifications.spec.ts', 'src/app/core/utils/notifications.spec.ts'],
   ['src/app/core/utils/categories.spec.ts', 'src/app/core/utils/categories.spec.ts'],
 ];
 

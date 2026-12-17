@@ -38,6 +38,10 @@ const routes: Routes = [
         loadChildren: () => import('../pages/categorias/categorias.module').then(m => m.CategoriasPageModule),
       },
       {
+        path: 'notificaciones',
+        loadChildren: () => import('../pages/notificaciones/notificaciones.module').then(m => m.NotificacionesPageModule),
+      },
+      {
         path: 'agenda',
         loadChildren: () => import('../pages/agenda/agenda.module').then(m => m.AgendaPageModule),
       },

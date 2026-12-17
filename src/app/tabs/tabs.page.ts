@@ -7,13 +7,15 @@ import { ThemeService } from '../core/services/theme.service';
 import { LOGOUT_ROLE, MoreLink, MoreSheetComponent } from './more-sheet.component';
 
 /** Secciones de la hoja "Más" (§2.2). */
+const NOTIFICATIONS_PATH = '/tabs/notificaciones';
+
 const MORE_LINKS: readonly MoreLink[] = [
   { path: '/tabs/ingresos', label: 'Ingresos', icon: 'arrow-down-left' },
   { path: '/tabs/recurrentes', label: 'Recurrentes', icon: 'repeat' },
   { path: '/tabs/presupuesto', label: 'Presupuesto', icon: 'target' },
   { path: '/tabs/reportes', label: 'Reportes', icon: 'bar-chart' },
   { path: '/tabs/categorias', label: 'Categorías', icon: 'tag' },
-  // TODO(Fase 8): Notificaciones { path: '/tabs/notificaciones', icon: 'bell' } con su contador.
+  { path: NOTIFICATIONS_PATH, label: 'Notificaciones', icon: 'bell' },
 ];
 
 /** Pantallas que viven dentro de "Más": con ellas abiertas, "Más" se marca activo. */
@@ -63,7 +65,7 @@ export class TabsPage implements OnInit {
           unread: this.notifications.unreadCount$.value,
           currentPath: this.router.url.split(/[?#]/)[0],
           links: MORE_LINKS,
-          notificationsPath: '',
+          notificationsPath: NOTIFICATIONS_PATH,
         },
         cssClass: 'cf-sheet',
         breakpoints: [0, 1],

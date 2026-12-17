@@ -74,9 +74,7 @@ export interface MonthComparison {
   sameMonthLastYear: { year: number; month: number; expenses: number; agendaTotalPaid: number; totalGastado: number; incomes: number };
   changes: { expensesVsPreviousMonth: number | null; expensesVsLastYear: number | null };
 }
-export interface Notification {
-  _id: string; type: string; title: string; message: string; read: boolean; createdAt: string;
-}
+export type { AppNotification as Notification, NotificationPrefs } from '../utils/notifications';
 export interface BillItem {
   _id: string; name: string; amount: number;
   categoryId?: Category | string;
