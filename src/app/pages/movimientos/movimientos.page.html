@@ -1,0 +1,251 @@
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <header class="top">
+    <div class="top__row">
+      <h1 class="top__title">{{ copy.title }}</h1>
+      <button type="button" class="cf-btn cf-btn--primary cf-btn--sm" (click)="openNew()">
+        <cf-icon name="plus" [size]="16" [strokeWidth]="2.2" />
+        Nuevo
+      </button>
+    </div>
+    <p class="top__lead">{{ copy.subtitle }}</p>
+    <div class="month" role="group" aria-label="Mes">
+      <button type="button" class="cf-icon-btn" aria-label="Mes anterior" (click)="changeMonth(-1)">
+        <cf-icon name="chevron-left" [size]="18" [strokeWidth]="2" />
+      </button>
+      <span class="month__label" aria-live="polite">{{ monthLabel }}</span>
+      <button type="button" class="cf-icon-btn" aria-label="Mes siguiente" (click)="changeMonth(1)">
+        <cf-icon name="chevron-right" [size]="18" [strokeWidth]="2" />
+      </button>
+    </div>
+  </header>
+
+  <p *ngIf="ok" class="ok" role="status">
+    <span>{{ ok }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissNotice()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+  <p *ngIf="errorMsg" class="ok ok--error" role="alert">
+    <span>{{ errorMsg }}</span>
+    <button type="button" class="cf-icon-btn" aria-label="Cerrar aviso" (click)="dismissNotice()">
+      <cf-icon name="x" [size]="16" [strokeWidth]="2" />
+    </button>
+  </p>
+
+  <div class="body">
+    <section class="kpis" aria-label="Resumen del mes">
+      <div class="kpi kpi--main">
+        <span class="kpi__label">Total del mes</span>
+        <span class="kpi__value cf-num">{{ (kind === 'income' ? '+ ' : '') + formatMoney(kpis.total) }}</span>
+        <span class="kpi__hint">{{ kpis.count }} {{ kpis.count === 1 ? 'registro' : 'registros' }}</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Promedio por día</span>
+        <span class="kpi__value kpi__value--sm cf-num">{{ formatMoney(kpis.averagePerDay) }}</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Categoría principal</span>
+        <span class="kpi__value kpi__value--sm">{{ kpis.top ? kpis.top.name : '—' }}</span>
+        <span *ngIf="kpis.top" class="kpi__hint cf-num">{{ formatMoney(kpis.top.amount) }} · {{ kpis.top.percent }}%</span>
+      </div>
+    </section>
+
+    <div class="search">
+      <label class="cf-sr-only" for="mv-q">Buscar por descripción</label>
+      <cf-icon class="search__icon" name="search" [size]="18" />
+      <input
+        id="mv-q"
+        class="cf-input search__input"
+        type="search"
+        placeholder="Buscar por descripción"
+        [value]="query"
+        (input)="query = $any($event.target).value"
+      />
+    </div>
+
+    <div class="chips" role="group" aria-label="Filtrar por categoría" *ngIf="filterOptions.length > 0">
+      <button type="button" class="cf-chip" [attr.aria-pressed]="!categoryFilter" (click)="categoryFilter = ''">Todas</button>
+      <button
+        *ngFor="let c of filterOptions; trackBy: trackById"
+        type="button"
+        class="cf-chip"
+        [attr.aria-pressed]="categoryFilter === c.id"
+        (click)="pickCategory(c.id)"
+      >
+        {{ c.name }}
+      </button>
+    </div>
+
+    <p *ngIf="loading" class="state" role="status">Cargando…</p>
+
+    <div *ngIf="!loading && loadFailed" class="state state--error" role="alert">
+      <p>No pudimos cargar los registros.</p>
+      <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="load()">Reintentar</button>
+    </div>
+
+    <ng-container *ngIf="!loading && !loadFailed">
+      <div *ngIf="groups.length === 0" class="state" role="status">
+        <ng-container *ngIf="filtering; else empty">
+          No hay registros con estos filtros.
+          <button type="button" class="link" (click)="clearFilters()">Quitar filtros</button>
+        </ng-container>
+        <ng-template #empty>
+          <p>Aún no hay {{ copy.title.toLowerCase() }} en {{ monthLabel }}.</p>
+          <button type="button" class="cf-btn cf-btn--primary cf-btn--sm" (click)="openNew()">{{ copy.newLabel }}</button>
+        </ng-template>
+      </div>
+
+      <section *ngFor="let group of groups; trackBy: trackByKey" class="group">
+        <div class="group__head">
+          <h2 class="group__title">{{ group.label }}</h2>
+          <span class="cf-num group__total">{{ formatSigned(group.total, kind) }}</span>
+        </div>
+        <ul class="list">
+          <li *ngFor="let row of group.rows; trackBy: trackByRow" class="list__item">
+            <button type="button" class="row" [attr.aria-label]="row.description + ', ' + formatSigned(row.amount, kind) + '. Opciones'" (click)="openActions(row)">
+              <span class="row__dot" [style.background]="categoryColor(row)" aria-hidden="true">{{ initial(row) }}</span>
+              <span class="row__body">
+                <span class="row__name">{{ row.description }}</span>
+                <span class="row__meta">{{ categoryName(row) }}<ng-container *ngIf="row.notes"> · {{ row.notes }}</ng-container></span>
+              </span>
+              <span class="cf-num row__amount" [class.row__amount--in]="kind === 'income'">{{ formatSigned(row.amount, kind) }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </ng-container>
+  </div>
+
+  <ion-modal
+    class="cf-sheet"
+    [isOpen]="sheet !== null"
+    [initialBreakpoint]="1"
+    [breakpoints]="[0, 1]"
+    [canDismiss]="!busy"
+    (didPresent)="sheet === 'form' ? focusAmount() : null"
+    (didDismiss)="sheet = null"
+  >
+    <ng-template>
+      <section class="sheet" [ngSwitch]="sheet">
+        <ng-container *ngSwitchCase="'actions'">
+          <h2 class="sheet__title">{{ selected?.description }}</h2>
+          <button type="button" class="sheet__action" (click)="editSelected()">Editar</button>
+          <button type="button" class="sheet__action sheet__action--danger" (click)="askDelete()">Eliminar</button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" (click)="closeSheet()">Cancelar</button>
+        </ng-container>
+
+        <div *ngSwitchCase="'confirm'" role="alertdialog" aria-labelledby="mv-conf" aria-describedby="mv-conf-d" class="sheet__confirm">
+          <h2 class="sheet__title sheet__title--lg" id="mv-conf">{{ copy.deleteTitle }}</h2>
+          <p class="sheet__text" id="mv-conf-d">Se quitará de tus registros y de los totales del mes. No se puede deshacer.</p>
+          <p class="sheet__detail">
+            <span>{{ selected?.description }}</span>
+            <strong class="cf-num">{{ selected ? formatSigned(selected.amount, kind) : '' }}</strong>
+          </p>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+          <button type="button" class="cf-btn cf-btn--danger cf-btn--lg cf-btn--block" [disabled]="busy" (click)="confirmDelete()">
+            {{ busy ? 'Eliminando…' : 'Eliminar' }}
+          </button>
+        </div>
+
+        <form *ngSwitchCase="'form'" class="sheet__form" novalidate (submit)="save($event)">
+          <h2 class="sheet__title sheet__title--lg">{{ editing ? 'Editar ' + copy.noun : copy.newLabel }}</h2>
+          <p class="sheet__text">{{ editing ? 'Cambia lo que necesites y guarda.' : copy.helpNew }}</p>
+
+          <div class="cf-field">
+            <label class="cf-label" for="mv-a">Monto</label>
+            <div class="cf-amount">
+              <span class="cf-amount__prefix" aria-hidden="true">$</span>
+              <input
+                #amountInput
+                id="mv-a"
+                class="cf-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                [value]="fAmount"
+                [attr.aria-invalid]="tried && errors.amount ? 'true' : null"
+                [attr.aria-describedby]="tried && errors.amount ? 'mv-a-err' : null"
+                (input)="onAmount($event)"
+              />
+            </div>
+            <span *ngIf="tried && errors.amount" id="mv-a-err" class="cf-field-error" role="alert">{{ errors.amount }}</span>
+          </div>
+
+          <div class="cf-field">
+            <label class="cf-label" for="mv-d">Descripción</label>
+            <input
+              id="mv-d"
+              class="cf-input"
+              type="text"
+              autocomplete="off"
+              [attr.maxlength]="maxDescription + 20"
+              [placeholder]="copy.placeholder"
+              [value]="fDescription"
+              [attr.aria-invalid]="tried && errors.description ? 'true' : null"
+              [attr.aria-describedby]="tried && errors.description ? 'mv-d-err' : null"
+              (input)="fDescription = $any($event.target).value; serverError = ''"
+            />
+            <span *ngIf="tried && errors.description" id="mv-d-err" class="cf-field-error" role="alert">{{ errors.description }}</span>
+          </div>
+
+          <div class="cf-field">
+            <div class="label-row">
+              <label class="cf-label" for="mv-c">Categoría</label>
+              <a class="link" routerLink="/tabs/categorias" (click)="sheet = null">Nueva</a>
+            </div>
+            <select
+              id="mv-c"
+              class="cf-select"
+              [attr.aria-invalid]="tried && errors.categoryId ? 'true' : null"
+              [attr.aria-describedby]="tried && errors.categoryId ? 'mv-c-err' : null"
+              (change)="fCategory = $any($event.target).value; serverError = ''"
+            >
+              <option *ngIf="!fCategory" value="" selected>Elige una categoría</option>
+              <option *ngFor="let c of formCategories; trackBy: trackById" [value]="c.id" [selected]="fCategory === c.id">{{ c.name }}</option>
+            </select>
+            <span *ngIf="tried && errors.categoryId" id="mv-c-err" class="cf-field-error" role="alert">{{ errors.categoryId }}</span>
+          </div>
+
+          <div class="cf-field">
+            <label class="cf-label" for="mv-f">Fecha</label>
+            <input
+              id="mv-f"
+              class="cf-input"
+              type="date"
+              [value]="fDate"
+              [attr.aria-invalid]="tried && errors.date ? 'true' : null"
+              (input)="fDate = $any($event.target).value"
+            />
+            <span *ngIf="tried && errors.date" class="cf-field-error" role="alert">{{ errors.date }}</span>
+          </div>
+
+          <div class="cf-field">
+            <label class="cf-label" for="mv-n">Notas <span class="optional">(opcional)</span></label>
+            <input
+              id="mv-n"
+              class="cf-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Detalles adicionales"
+              [attr.maxlength]="maxNotes"
+              [value]="fNotes"
+              (input)="fNotes = $any($event.target).value"
+            />
+          </div>
+
+          <p *ngIf="serverError" class="cf-form-alert" role="alert">{{ serverError }}</p>
+
+          <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block" [disabled]="busy">
+            {{ busy ? 'Guardando…' : editing ? 'Guardar cambios' : copy.saveNew }}
+          </button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+        </form>
+      </section>
+    </ng-template>
+  </ion-modal>
+</ion-content>

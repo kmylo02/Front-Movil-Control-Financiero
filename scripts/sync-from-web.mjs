@@ -48,6 +48,8 @@ const FILES = [
   // Categorías: mismo servicio (activas / inactivar, sin borrar) y mismas reglas puras en ambas apps.
   ['src/app/core/services/categories.service.ts', 'src/app/core/services/categories.service.ts'],
   ['src/app/core/utils/categories.ts', 'src/app/core/utils/categories.ts'],
+  ['src/app/core/utils/movements.ts', 'src/app/core/utils/movements.ts'],
+  ['src/app/core/utils/movements.spec.ts', 'src/app/core/utils/movements.spec.ts'],
   ['src/app/core/utils/categories.spec.ts', 'src/app/core/utils/categories.spec.ts'],
 ];
 

@@ -13,11 +13,13 @@ const routes: Routes = [
       },
       {
         path: 'gastos',
-        loadChildren: () => import('../pages/gastos/gastos.module').then(m => m.GastosPageModule),
+        data: { kind: 'expense' },
+        loadChildren: () => import('../pages/movimientos/movimientos.module').then(m => m.MovimientosPageModule),
       },
       {
         path: 'ingresos',
-        loadChildren: () => import('../pages/ingresos/ingresos.module').then(m => m.IngresosPageModule),
+        data: { kind: 'income' },
+        loadChildren: () => import('../pages/movimientos/movimientos.module').then(m => m.MovimientosPageModule),
       },
       {
         path: 'recurrentes',

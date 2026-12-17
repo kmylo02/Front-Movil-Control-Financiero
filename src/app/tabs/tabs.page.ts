@@ -47,7 +47,6 @@ export class TabsPage implements OnInit {
     return MORE_PATHS.some((p) => path === p || path.startsWith(p + '/'));
   }
 
-  // TODO(Fase 4): la página de Gastos debe abrir el formulario al recibir ?nuevo=1.
   protected addExpense(): void {
     void this.router.navigate(['/tabs/gastos'], { queryParams: { nuevo: 1 } });
   }
