@@ -18,6 +18,9 @@ const FILES = [
   ['src/styles/_tokens.scss', 'src/theme/_tokens.scss'],
   // Componentes puros (sin servicios de la web): mismos íconos en ambas apps.
   ['src/app/shared/ui/icon.component.ts', 'src/app/shared/ui/icon.component.ts'],
+  ['src/app/shared/ui/calculator.component.ts', 'src/app/shared/ui/calculator.component.ts'],
+  ['src/app/core/utils/calculator.ts', 'src/app/core/utils/calculator.ts'],
+  ['src/app/core/utils/calculator.spec.ts', 'src/app/core/utils/calculator.spec.ts'],
   // Usa ../core/models y ../core/services/theme.service, que existen en ambas apps.
   ['src/app/layout/theme-picker.component.ts', 'src/app/layout/theme-picker.component.ts'],
   // Mismo ThemeService en ambas apps; lo nativo (barra de estado) entra por el token
