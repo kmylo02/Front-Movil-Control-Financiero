@@ -10,9 +10,6 @@ import { LOGOUT_ROLE, MoreLink, MoreSheetComponent } from './more-sheet.componen
 const NOTIFICATIONS_PATH = '/tabs/notificaciones';
 
 const MORE_LINKS: readonly MoreLink[] = [
-  { path: '/tabs/ingresos', label: 'Ingresos', icon: 'arrow-down-left' },
-  { path: '/tabs/recurrentes', label: 'Recurrentes', icon: 'repeat' },
-  { path: '/tabs/presupuesto', label: 'Presupuesto', icon: 'target' },
   { path: '/tabs/reportes', label: 'Reportes', icon: 'bar-chart' },
   { path: '/tabs/categorias', label: 'Categorías', icon: 'tag' },
   { path: NOTIFICATIONS_PATH, label: 'Notificaciones', icon: 'bell' },
@@ -21,7 +18,7 @@ const MORE_LINKS: readonly MoreLink[] = [
 /** Pantallas que viven dentro de "Más": con ellas abiertas, "Más" se marca activo. */
 const MORE_PATHS = MORE_LINKS.map((l) => l.path);
 
-/** MobileNav (§2.2): Resumen, Gastos, "+" (registrar gasto), Agenda y "Más". */
+/** MobileNav (§2.2, Fase 11): Resumen, Agenda, "+" (agregar pago), Recurrentes y "Más". */
 @Component({
   selector: 'app-tabs',
   templateUrl: 'tabs.page.html',
@@ -49,8 +46,8 @@ export class TabsPage implements OnInit {
     return MORE_PATHS.some((p) => path === p || path.startsWith(p + '/'));
   }
 
-  protected addExpense(): void {
-    void this.router.navigate(['/tabs/gastos'], { queryParams: { nuevo: 1 } });
+  protected addPayment(): void {
+    void this.router.navigate(['/tabs/agenda'], { queryParams: { nuevo: 1 } });
   }
 
   protected async openMore(): Promise<void> {

@@ -32,27 +32,37 @@
     </div>
 
     <ng-container *ngIf="!loading && !failed">
-      <section class="avail" aria-label="Saldo del mes">
-        <span class="avail__title">{{ isCurrentMonth ? 'Disponible hoy' : 'Disponible al cierre' }}</span>
-        <span class="cf-num avail__value" [class.avail__value--neg]="avail.available < 0">{{ money(avail.available) }}</span>
+      <section class="avail" aria-label="Lo que falta por pagar">
+        <span class="avail__title">{{ isCurrentMonth ? 'Por pagar este mes' : 'Pendiente del mes' }}</span>
+        <span class="cf-num avail__value">{{ formatMoney(totals.pending) }}</span>
         <dl class="avail__parts">
           <div>
-            <dt>Saldo de {{ prevMonthName }}</dt>
-            <dd class="cf-num">{{ money(previousBalance) }}</dd>
+            <dt>Pagos del mes</dt>
+            <dd class="cf-num">{{ formatMoney(totals.total) }}</dd>
           </div>
           <div>
-            <dt>Ingresos</dt>
-            <dd class="cf-num">+ {{ formatMoney(incomesTotal) }}</dd>
+            <dt>Pagado</dt>
+            <dd class="cf-num">{{ formatMoney(totals.paid) }}</dd>
           </div>
           <div>
-            <dt>Gastos pagados</dt>
-            <dd class="cf-num">− {{ formatMoney(paidTotal) }}</dd>
+            <dt>Vencidos</dt>
+            <dd class="cf-num">{{ totals.overdueCount }}</dd>
           </div>
         </dl>
         <p class="avail__after">
-          Si pagas todo lo pendiente:
-          <strong class="cf-num">{{ money(avail.afterPending) }}</strong>
+          <ng-container *ngIf="next as n; else noNext">
+            Próximo pago: <strong>{{ n.name }}</strong> · {{ label(n) }} · <strong class="cf-num">{{ formatMoney(n.amount) }}</strong>
+          </ng-container>
+          <ng-template #noNext>No tienes pagos próximos por pagar.</ng-template>
         </p>
+      </section>
+
+      <section class="periods" aria-label="Sueldos del mes">
+        <article *ngFor="let p of periods; trackBy: trackByPeriod" class="period" [ngClass]="'period--' + p.status">
+          <span class="period__title">{{ periodName(p) }}<ng-container *ngIf="activePeriod === p.index"> · en curso</ng-container></span>
+          <strong class="cf-num period__value">{{ balanceValue(p) }}</strong>
+          <span class="period__hint">{{ balanceHint(p) }}</span>
+        </article>
       </section>
 
       <section class="progress" aria-label="Pagos del mes">
@@ -93,7 +103,7 @@
         <ul *ngIf="rows.length > 0" class="list">
           <li *ngFor="let bill of rows; trackBy: trackById" class="item">
             <span class="item__date" [ngClass]="'item__date--' + state(bill)" aria-hidden="true">
-              <span class="cf-num item__day">{{ bill.dueDay }}</span>
+              <span class="cf-num item__day">{{ day(bill) }}</span>
               <span class="item__mon">{{ mon(bill) }}</span>
             </span>
             <span class="item__body">

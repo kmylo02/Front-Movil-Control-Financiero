@@ -11,23 +11,14 @@ const routes: Routes = [
         path: 'dashboard',
         loadChildren: () => import('../pages/dashboard/dashboard.module').then(m => m.DashboardPageModule),
       },
-      {
-        path: 'gastos',
-        data: { kind: 'expense' },
-        loadChildren: () => import('../pages/movimientos/movimientos.module').then(m => m.MovimientosPageModule),
-      },
-      {
-        path: 'ingresos',
-        data: { kind: 'income' },
-        loadChildren: () => import('../pages/movimientos/movimientos.module').then(m => m.MovimientosPageModule),
-      },
+      // Gastos, Ingresos y Presupuesto están ocultos (Fase 11): sus pantallas siguen en el código,
+      // para retomarlas basta volver a apuntar estas rutas a ellas.
+      { path: 'gastos', redirectTo: '/tabs/agenda', pathMatch: 'full' },
+      { path: 'ingresos', redirectTo: '/tabs/agenda', pathMatch: 'full' },
+      { path: 'presupuesto', redirectTo: '/tabs/agenda', pathMatch: 'full' },
       {
         path: 'recurrentes',
         loadChildren: () => import('../pages/recurrentes/recurrentes.module').then(m => m.RecurrentesPageModule),
-      },
-      {
-        path: 'presupuesto',
-        loadChildren: () => import('../pages/presupuesto/presupuesto.module').then(m => m.PresupuestoPageModule),
       },
       {
         path: 'reportes',

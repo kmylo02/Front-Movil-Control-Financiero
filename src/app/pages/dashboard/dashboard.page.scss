@@ -378,3 +378,44 @@
 .item__meta {
   white-space: normal;
 }
+
+.periods {
+  display: grid;
+  gap: 10px;
+}
+
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-card);
+  background: var(--cf-surface);
+
+  &__title {
+    font-size: 14px;
+    color: var(--cf-text-2);
+  }
+
+  &__value {
+    font-family: var(--cf-font-display);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  &__hint {
+    font-size: 13px;
+    color: var(--cf-text-3);
+  }
+
+  &--surplus .period__value {
+    color: var(--cf-positive-strong);
+  }
+
+  &--shortfall .period__value {
+    color: var(--cf-danger);
+  }
+}

@@ -125,11 +125,8 @@
     width: 40%;
     max-width: 16px;
     border-radius: 4px 4px 0 0;
-    &--inc {
+    &--paid {
       background: var(--cf-chart-income);
-    }
-    &--exp {
-      background: var(--cf-chart-expense);
     }
   }
   &__label {
@@ -152,11 +149,8 @@
     width: 12px;
     height: 12px;
     border-radius: 4px;
-    &--inc {
+    &--paid {
       background: var(--cf-chart-income);
-    }
-    &--exp {
-      background: var(--cf-chart-expense);
     }
   }
 }

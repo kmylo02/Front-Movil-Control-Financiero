@@ -5,20 +5,20 @@
       <ion-label>Resumen</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="gastos" href="/tabs/gastos" class="bar__tab">
-      <cf-icon name="arrow-up-right" [size]="22" />
-      <ion-label>Gastos</ion-label>
+    <ion-tab-button tab="agenda" href="/tabs/agenda" class="bar__tab">
+      <cf-icon name="calendar" [size]="22" />
+      <ion-label>Agenda</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button class="bar__tab bar__tab--add" aria-label="Registrar gasto" (click)="addExpense()">
+    <ion-tab-button class="bar__tab bar__tab--add" aria-label="Agregar pago" (click)="addPayment()">
       <span class="bar__add" aria-hidden="true">
         <cf-icon name="plus" [size]="24" [strokeWidth]="2.2" />
       </span>
     </ion-tab-button>
 
-    <ion-tab-button tab="agenda" href="/tabs/agenda" class="bar__tab">
-      <cf-icon name="calendar" [size]="22" />
-      <ion-label>Agenda</ion-label>
+    <ion-tab-button tab="recurrentes" href="/tabs/recurrentes" class="bar__tab">
+      <cf-icon name="repeat" [size]="22" />
+      <ion-label>Recurrentes</ion-label>
     </ion-tab-button>
 
     <ion-tab-button

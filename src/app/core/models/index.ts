@@ -8,7 +8,16 @@ export interface User {
   /** true si falta aceptar la versión vigente de términos y privacidad. Opcional: sesiones guardadas antes no lo traen. */
   mustAcceptTerms?: boolean;
 }
-export interface UserPreferences { themePreference: ThemePreference; }
+export interface UserPreferences {
+  themePreference: ThemePreference;
+  /** Cobro (Fase 11). Opcionales: una respuesta anterior a la fase no los trae. */
+  payFrequency?: 'monthly' | 'biweekly';
+  payDays?: number[];
+  defaultSalaries?: number[];
+}
+
+/** Sueldo esperado de un periodo de pago de un mes. */
+export interface PeriodSalary { year: number; month: number; periodIndex: 1 | 2; amount: number; }
 export interface AuthResponse { user: User; access_token: string; }
 
 export interface Category {
@@ -81,6 +90,8 @@ export interface BillItem {
   dueDay: number; year: number; month: number;
   status: 'pending' | 'paid'; paidAt?: string;
   isRecurring: boolean; notes: string;
+  /** Fija el pago al sueldo 1 o 2; ausente = el periodo sale del día de vencimiento. */
+  periodOverride?: 1 | 2;
 }
 
 export const MONTH_NAMES = [

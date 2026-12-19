@@ -2,29 +2,33 @@ import { Component, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { MONTH_NAMES, MonthlySummary } from '../../core/models';
+import { MONTH_NAMES, PeriodSalary } from '../../core/models';
 import { BillItemsService } from '../../core/services/bill-items.service';
-import { IncomesService } from '../../core/services/incomes.service';
-import { ReportsService } from '../../core/services/reports.service';
+import { PayConfigService } from '../../core/services/pay-config.service';
+import { PeriodSalariesService } from '../../core/services/period-salaries.service';
 import { apiErrorMessage } from '../../core/utils/api-error';
 import {
   AgendaBill,
   AgendaTab,
   agendaTotals,
-  availability,
   billCategory,
+  billDay,
   billState,
   dayRef,
   groupAgenda,
   monthWord,
+  nextPayment,
   stateLabel,
   tabCounts,
 } from '../../core/utils/agenda';
 import { formatMoney, shiftMonth } from '../../core/utils/movements';
+import { balanceText, effectiveSalaries, periodTitle } from '../../core/utils/pay-periods-ui';
+import { PeriodSummary, currentPeriod, groupByPeriod } from '../../core/utils/periods';
 
 /**
- * Resumen (§4, móvil): "Disponible hoy" (saldo anterior + ingresos − gastos pagados), cuánto
- * quedaría si se paga lo pendiente, avance de pagos y la agenda con pestañas y "Pagar" en cada fila.
+ * Resumen (§4, Fase 11, móvil): lo que falta por pagar este mes, cada sueldo con lo que sobra o
+ * falta, avance de pagos y la agenda con pestañas y "Pagar" en cada fila. Los gastos e ingresos
+ * del día a día están ocultos.
  */
 @Component({
   selector: 'app-dashboard',
@@ -42,18 +46,18 @@ export class DashboardPage implements OnInit {
   loading = true;
   failed = false;
   private loadSeq = 0;
+  private loaded = false;
 
-  private summary: MonthlySummary | null = null;
-  private prevSummary: MonthlySummary | null = null;
   bills: AgendaBill[] = [];
+  private salaries: PeriodSalary[] = [];
   tab: AgendaTab = 'pending';
   busyId: string | null = null;
   errorMsg = '';
 
   constructor(
-    private readonly reports: ReportsService,
-    private readonly incomesApi: IncomesService,
     private readonly billsApi: BillItemsService,
+    private readonly salariesApi: PeriodSalariesService,
+    private readonly pay: PayConfigService,
     private readonly title: Title,
   ) {}
 
@@ -63,20 +67,20 @@ export class DashboardPage implements OnInit {
 
   ionViewWillEnter(): void {
     this.today = dayRef(); // Ionic mantiene la página viva: "hoy" se refresca al volver
-    this.load(undefined, this.summary !== null);
+    this.load(undefined, this.loaded);
   }
 
   get monthLabel(): string {
     return `${MONTH_NAMES[this.month - 1]} ${this.year}`;
-  }
-  get prevMonthName(): string {
-    return MONTH_NAMES[shiftMonth(this.year, this.month, -1).month - 1];
   }
   get isCurrentMonth(): boolean {
     return this.year === this.today.year && this.month === this.today.month;
   }
   get totals() {
     return agendaTotals(this.bills, this.today);
+  }
+  get next(): AgendaBill | null {
+    return nextPayment(this.bills, this.today);
   }
   get counts() {
     return tabCounts(this.bills);
@@ -94,17 +98,14 @@ export class DashboardPage implements OnInit {
       .reduce<AgendaBill[]>((all, g) => all.concat(g.bills), [])
       .slice(0, 8);
   }
-  get incomesTotal(): number {
-    return this.summary?.totalIncomes ?? 0;
+  /** Un resumen por sueldo: pagos, sueldo y cuánto sobra o falta. */
+  get periods(): PeriodSummary<AgendaBill>[] {
+    const config = this.pay.config();
+    return groupByPeriod(this.bills, effectiveSalaries(this.salaries, this.pay.defaultSalaries(), config), this.year, this.month, config);
   }
-  get paidTotal(): number {
-    return (this.summary?.totalExpenses ?? 0) + this.totals.paid;
-  }
-  get previousBalance(): number {
-    return this.prevSummary?.balance ?? 0;
-  }
-  get avail() {
-    return availability(this.previousBalance, this.incomesTotal, this.paidTotal, this.totals.pending);
+  /** Periodo en el que estamos hoy (solo con dos sueldos y en el mes actual). */
+  get activePeriod(): number | null {
+    return this.isCurrentMonth && this.periods.length === 2 ? currentPeriod(this.today, this.pay.config()) : null;
   }
   get emptyText(): string {
     if (this.bills.length === 0) return `Aún no hay pagos en ${this.monthLabel}.`;
@@ -113,6 +114,18 @@ export class DashboardPage implements OnInit {
 
   trackByValue = (_: number, t: { value: string }): string => t.value;
   trackById = (_: number, b: { _id: string }): string => b._id;
+  trackByPeriod = (_: number, p: { index: number }): number => p.index;
+
+  periodName(p: PeriodSummary<AgendaBill>): string {
+    return periodTitle(p.index, p.payDay, this.pay.config());
+  }
+  balanceValue(p: PeriodSummary<AgendaBill>): string {
+    if (p.balance === null) return 'Sin sueldo';
+    return `${p.status === 'shortfall' ? '− ' : ''}${formatMoney(p.balance)}`;
+  }
+  balanceHint(p: PeriodSummary<AgendaBill>): string {
+    return `${balanceText(p.status, p.balance)} · Pagos ${formatMoney(p.total)}`;
+  }
 
   state(bill: AgendaBill) {
     return billState(bill, this.today);
@@ -123,36 +136,35 @@ export class DashboardPage implements OnInit {
   catName(bill: AgendaBill): string {
     return billCategory(bill)?.name ?? 'Sin categoría';
   }
+  day(bill: AgendaBill): number {
+    return billDay(bill);
+  }
   mon(bill: AgendaBill): string {
     return monthWord(bill.month).slice(0, 3);
-  }
-  money(n: number): string {
-    return `${n < 0 ? '− ' : ''}${formatMoney(n)}`;
   }
 
   load(done?: () => void, silent = false): void {
     const seq = ++this.loadSeq;
     if (!silent) this.loading = true;
     this.failed = false;
-    const prev = shiftMonth(this.year, this.month, -1);
     forkJoin({
-      summary: this.reports.getMonthly(this.year, this.month).pipe(catchError(() => of(null))),
-      prevSummary: this.reports.getMonthly(prev.year, prev.month).pipe(catchError(() => of(null))),
       bills: this.billsApi.getByMonth(this.year, this.month).pipe(catchError(() => of(null))),
+      salaries: this.salariesApi.getByMonth(this.year, this.month).pipe(catchError(() => of(null))),
+      pay: this.pay.load().pipe(catchError(() => of(null))),
     }).subscribe(r => {
       done?.();
       if (seq !== this.loadSeq) return;
       this.loading = false;
-      // Sin resumen o sin agenda no hay números confiables que mostrar.
-      if (!r.summary || !r.prevSummary || !r.bills) {
-        if (this.summary === null) this.failed = true;
+      // Sin agenda, sueldos o configuración de cobro se mostraría un "sobra/falta" falso.
+      if (!r.bills || !r.salaries || !r.pay) {
+        if (!this.loaded) this.failed = true;
         else this.errorMsg = 'No pudimos actualizar el resumen. Revisa tu conexión.';
         return;
       }
       this.errorMsg = '';
-      this.summary = r.summary;
-      this.prevSummary = r.prevSummary;
       this.bills = r.bills as unknown as AgendaBill[];
+      this.salaries = r.salaries;
+      this.loaded = true;
     });
   }
 
@@ -164,7 +176,9 @@ export class DashboardPage implements OnInit {
     const next = shiftMonth(this.year, this.month, delta);
     this.year = next.year;
     this.month = next.month;
-    this.summary = null;
+    this.loaded = false;
+    this.bills = [];
+    this.salaries = [];
     this.load();
   }
 
@@ -172,8 +186,10 @@ export class DashboardPage implements OnInit {
     if (this.busyId) return;
     this.busyId = bill._id;
     this.billsApi.setPaid(bill._id, bill.status !== 'paid').subscribe({
-      next: () => {
+      next: updated => {
         this.busyId = null;
+        // La fila cambia al instante: un segundo toque no deshace el pago mientras se recarga.
+        this.bills = this.bills.map(b => (b._id === bill._id ? { ...b, status: updated.status } : b));
         this.load(undefined, true); // los totales dependen del estado: se recalcula todo
       },
       error: (err: unknown) => {

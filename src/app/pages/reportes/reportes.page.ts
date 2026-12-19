@@ -1,6 +1,5 @@
 import { Component, ElementRef, OnInit } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { MonthComparison } from '../../core/models';
 import { ReportsService } from '../../core/services/reports.service';
 import { dayRef } from '../../core/utils/agenda';
 import { formatMoney } from '../../core/utils/movements';
@@ -8,19 +7,18 @@ import {
   ChartBar,
   MONTH_FULL,
   ReportMonth,
-  ReportYear,
   chartScale,
   compareWithPrevious,
   defaultMonth,
   hasActivity,
   isCurrentMonth,
-  rateText,
-  signedMoney,
+  yearTotals,
 } from '../../core/utils/reports';
 
 /**
- * Reportes (§5): balance y ahorro del año, gráfico mes a mes tocable y detalle del mes elegido
- * con su comparación con el mes anterior. Los pagos de agenda pagados cuentan como gastos.
+ * Reportes (§5, Fase 11): cuánto se pagó de la agenda en el año, gráfico mes a mes tocable y
+ * detalle del mes elegido con su comparación con el mes anterior. Los ingresos y los gastos del
+ * día a día están ocultos, así que no aparecen.
  */
 @Component({
   selector: 'app-reportes',
@@ -30,21 +28,18 @@ import {
 })
 export class ReportesPage implements OnInit {
   readonly formatMoney = formatMoney;
-  readonly signedMoney = signedMoney;
-  readonly rateText = rateText;
 
   today = dayRef();
   year = this.today.year;
   yearOptions = [this.today.year - 2, this.today.year - 1, this.today.year];
 
-  data: ReportYear | null = null;
+  months: ReportMonth[] = [];
+  loaded = false;
   loading = true;
   loadFailed = false;
   private loadSeq = 0;
 
   sel = this.today.month;
-  lastYear: MonthComparison | null = null;
-  private compareSeq = 0;
 
   constructor(
     private readonly api: ReportsService,
@@ -67,14 +62,18 @@ export class ReportesPage implements OnInit {
 
   ionViewWillEnter(): void {
     this.today = dayRef();
-    this.load(this.data !== null);
+    this.load(this.loaded);
   }
 
-  get months(): ReportMonth[] {
-    return this.data?.months ?? [];
-  }
   get hasData(): boolean {
     return this.months.some(hasActivity);
+  }
+  get totals() {
+    return yearTotals(this.months);
+  }
+  get topMonthName(): string {
+    const top = this.totals.topMonth;
+    return top === null ? '—' : MONTH_FULL[top - 1];
   }
   get chart() {
     return chartScale(this.months);
@@ -94,12 +93,6 @@ export class ReportesPage implements OnInit {
   get prevName(): string {
     return this.sel > 1 ? MONTH_FULL[this.sel - 2].toLowerCase() : 'el mes anterior';
   }
-  /** Comparación con el mismo mes del año anterior (la devuelve la API). */
-  get yearAgo(): { total: number; change: number | null } | null {
-    const c = this.lastYear;
-    if (!c || c.sameMonthLastYear.totalGastado <= 0) return null;
-    return { total: c.sameMonthLastYear.totalGastado, change: c.changes.expensesVsLastYear };
-  }
 
   trackByMonth = (_: number, b: ChartBar) => b.month;
   trackByYear = (_: number, y: number) => y;
@@ -111,18 +104,22 @@ export class ReportesPage implements OnInit {
     this.api.getYearly(this.year).subscribe({
       next: y => {
         if (seq !== this.loadSeq) return;
-        this.data = y as unknown as ReportYear;
+        // Siempre 12 entradas, por número de mes: si la API omite uno, no se corre el resto.
+        this.months = Array.from({ length: 12 }, (_, i) => ({
+          month: i + 1,
+          agendaPaid: y.months.find(m => m.month === i + 1)?.agendaPaid ?? 0,
+        }));
+        this.loaded = true;
         const current = this.year === this.today.year ? this.today.month : null;
         // Un refresco en segundo plano no mueve el mes que la persona eligió.
         if (!silent || !hasActivity(this.months[this.sel - 1])) this.sel = defaultMonth(this.months, current);
         this.loading = false;
         this.revealSelected();
-        this.loadYearAgo();
       },
       error: () => {
         if (seq !== this.loadSeq) return;
         this.loading = false;
-        if (!silent || !this.data) this.loadFailed = true;
+        if (!silent || !this.loaded) this.loadFailed = true;
       },
     });
   }
@@ -135,26 +132,12 @@ export class ReportesPage implements OnInit {
   pickYear(year: number): void {
     if (year === this.year) return;
     this.year = year;
-    ++this.compareSeq; // descarta una comparación del año anterior en vuelo
-    this.data = null;
-    this.lastYear = null;
+    this.months = [];
+    this.loaded = false;
     this.load();
   }
 
   pickMonth(month: number): void {
     this.sel = month;
-    this.loadYearAgo();
-  }
-
-  private loadYearAgo(): void {
-    const seq = ++this.compareSeq;
-    this.lastYear = null;
-    this.api.compareMonths(this.year, this.sel).subscribe({
-      next: c => {
-        if (seq === this.compareSeq) this.lastYear = c;
-      },
-      // La comparación anual es un extra: si falla, el resto de la pantalla sigue.
-      error: () => undefined,
-    });
   }
 }

@@ -26,17 +26,17 @@
       <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="load()">Reintentar</button>
     </div>
 
-    <p *ngIf="!loading && !loadFailed && data && !hasData" class="state" role="status">
-      Aún no hay movimientos en {{ year }}. Cuando registres ingresos, gastos o pagos de agenda, aquí verás cómo se mueve tu dinero.
+    <p *ngIf="!loading && !loadFailed && loaded && !hasData" class="state" role="status">
+      Aún no hay pagos en {{ year }}. Cuando marques pagos de tu agenda como pagados, aquí verás cuánto pagas mes a mes.
     </p>
 
-    <ng-container *ngIf="!loading && !loadFailed && data && hasData">
+    <ng-container *ngIf="!loading && !loadFailed && loaded && hasData">
       <section class="hero" aria-label="Totales del año">
-        <span class="hero__label">Balance del año · ahorras {{ rateText(data.savingsRate) }}</span>
-        <strong class="cf-num hero__value" [class.hero__value--neg]="data.balance < 0">{{ formatMoney(data.balance) }}</strong>
+        <span class="hero__label">Pagado en {{ year }}</span>
+        <strong class="cf-num hero__value">{{ formatMoney(totals.total) }}</strong>
         <div class="hero__cols">
-          <div><span class="hero__label">Ingresos</span><strong class="cf-num">{{ formatMoney(data.totalIncomes) }}</strong></div>
-          <div><span class="hero__label">Gastos</span><strong class="cf-num">{{ formatMoney(data.totalExpenses) }}</strong></div>
+          <div><span class="hero__label">Promedio mensual</span><strong class="cf-num">{{ formatMoney(totals.average) }}</strong></div>
+          <div><span class="hero__label">Mes con más pagos</span><strong>{{ topMonthName }}</strong></div>
         </div>
       </section>
 
@@ -58,39 +58,27 @@
               (click)="pickMonth(b.month)"
             >
               <span class="bar__cols">
-                <span class="bar__col bar__col--inc" [style.height.%]="b.incPct"></span>
-                <span class="bar__col bar__col--exp" [style.height.%]="b.expPct"></span>
+                <span class="bar__col bar__col--paid" [style.height.%]="b.paidPct"></span>
               </span>
               <span class="bar__label">{{ b.initial }}</span>
             </button>
           </div>
         </div>
         <div class="key">
-          <span><i class="key__dot key__dot--inc"></i>Ingresos</span>
-          <span><i class="key__dot key__dot--exp"></i>Gastos</span>
+          <span><i class="key__dot key__dot--paid"></i>Pagado</span>
         </div>
       </section>
 
       <section class="card" aria-labelledby="rp-month" aria-live="polite">
         <h2 id="rp-month" class="card__title">{{ selName }}</h2>
         <ng-container *ngIf="detail as d">
-          <div class="line"><span>Ingresos</span><strong class="cf-num">{{ formatMoney(d.incomes) }}</strong></div>
-          <div class="line"><span>Gastos del día a día</span><strong class="cf-num">{{ formatMoney(d.movementExpenses) }}</strong></div>
-          <div class="line"><span>Pagos de agenda</span><strong class="cf-num">{{ formatMoney(d.agendaPaid) }}</strong></div>
-          <div class="line line--total">
-            <span>Balance</span>
-            <strong class="cf-num" [class.neg]="d.balance < 0">{{ signedMoney(d.balance) }}</strong>
-          </div>
+          <div class="line line--total"><span>Pagos de agenda</span><strong class="cf-num">{{ formatMoney(d.agendaPaid) }}</strong></div>
         </ng-container>
         <span class="chip" [ngClass]="'chip--' + comparison.tone">
-          {{ comparison.previous === null ? comparison.help : comparison.label + ' gasto que ' + prevName }}
+          {{ comparison.previous === null ? comparison.help : comparison.label === 'Igual' ? 'Igual que ' + prevName : comparison.label + ' pagos que ' + prevName }}
         </span>
         <p *ngIf="comparison.previous !== null" class="hint">{{ comparison.help }}</p>
-        <span *ngIf="yearAgo as ya" class="chip" [ngClass]="'chip--' + ((ya.change ?? 0) > 0 ? 'up' : (ya.change ?? 0) < 0 ? 'down' : 'flat')">
-          {{ ya.change === null ? '—' : ya.change > 0 ? '↑ ' + ya.change + '% más' : ya.change < 0 ? '↓ ' + -ya.change + '% menos' : 'Igual' }}
-          que {{ selName.toLowerCase() }} de {{ year - 1 }}
-        </span>
-        <p *ngIf="inProgress" class="note">Mes en curso: faltan pagos de la agenda por registrar.</p>
+        <p *ngIf="inProgress" class="note">Mes en curso: aún pueden faltar pagos por marcar.</p>
       </section>
     </ng-container>
   </div>

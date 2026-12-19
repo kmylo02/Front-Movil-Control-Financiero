@@ -2,7 +2,7 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { ModalController } from '@ionic/angular';
 
 import { TabsPage } from './tabs.page';
@@ -45,7 +45,14 @@ describe('TabsPage (MobileNav)', () => {
 
   it('el botón central "+" tiene nombre accesible', () => {
     const add = fixture.nativeElement.querySelector('.bar__tab--add');
-    expect(add.getAttribute('aria-label')).toBe('Registrar gasto');
+    expect(add.getAttribute('aria-label')).toBe('Agregar pago');
+  });
+
+  it('el "+" lleva a la agenda con el formulario de pago nuevo', () => {
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    (component as unknown as { addPayment(): void }).addPayment();
+    expect(navigate).toHaveBeenCalledWith(['/tabs/agenda'], { queryParams: { nuevo: 1 } });
   });
 
   it('"Más" abre una hoja inferior de altura automática', async () => {

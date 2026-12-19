@@ -41,7 +41,7 @@
     </div>
 
     <p *ngIf="!loading && !loadFailed && groups.length === 0" class="state">
-      {{ filter === 'unread' ? 'No tienes avisos sin leer.' : 'Aún no tienes notificaciones. Te avisaremos de pagos, presupuesto y recurrentes.' }}
+      {{ filter === 'unread' ? 'No tienes avisos sin leer.' : 'Aún no tienes notificaciones. Te avisaremos de pagos y recurrentes.' }}
     </p>
 
     <ng-container *ngIf="!loading && !loadFailed">

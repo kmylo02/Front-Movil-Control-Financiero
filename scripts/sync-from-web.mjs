@@ -57,6 +57,11 @@ const FILES = [
   ['src/app/core/utils/agenda.spec.ts', 'src/app/core/utils/agenda.spec.ts'],
   ['src/app/core/utils/periods.ts', 'src/app/core/utils/periods.ts'],
   ['src/app/core/utils/periods.spec.ts', 'src/app/core/utils/periods.spec.ts'],
+  // Fase 11: cobro por periodos (utilidades de pantalla y servicios, mismo contrato en ambas apps).
+  ['src/app/core/utils/pay-periods-ui.ts', 'src/app/core/utils/pay-periods-ui.ts'],
+  ['src/app/core/utils/pay-periods-ui.spec.ts', 'src/app/core/utils/pay-periods-ui.spec.ts'],
+  ['src/app/core/services/pay-config.service.ts', 'src/app/core/services/pay-config.service.ts'],
+  ['src/app/core/services/period-salaries.service.ts', 'src/app/core/services/period-salaries.service.ts'],
   ['src/app/core/utils/recurring.ts', 'src/app/core/utils/recurring.ts'],
   ['src/app/core/utils/recurring.spec.ts', 'src/app/core/utils/recurring.spec.ts'],
   ['src/app/core/utils/budget.ts', 'src/app/core/utils/budget.ts'],

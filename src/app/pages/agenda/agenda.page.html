@@ -11,6 +11,10 @@
         Agregar pago
       </button>
     </div>
+    <button type="button" class="link link--cobro" aria-haspopup="dialog" [disabled]="!payLoaded" (click)="openPay()">
+      <cf-icon name="settings" [size]="16" />
+      Cobro: {{ configLabel }}
+    </button>
     <div class="month" role="group" aria-label="Mes">
       <button type="button" class="cf-icon-btn" aria-label="Mes anterior" (click)="changeMonth(-1)">
         <cf-icon name="chevron-left" [size]="18" [strokeWidth]="2" />
@@ -36,7 +40,32 @@
   </p>
 
   <div class="body">
-    <section class="summary" aria-label="Totales del mes">
+    <section *ngIf="!loading && !loadFailed" class="periods" aria-label="Sueldos del mes">
+      <article *ngFor="let p of periods; trackBy: trackByPeriod" class="period" [ngClass]="'period--' + p.status">
+        <header class="period__head">
+          <h2 class="period__title">{{ periodName(p) }}</h2>
+          <p class="period__range">{{ periodRangeText(p) }}</p>
+        </header>
+        <div class="period__salary">
+          <span class="period__label">
+            Sueldo
+            <span *ngIf="p.salary !== null && salaryIsDefault(p.index)" class="period__tag">por defecto</span>
+          </span>
+          <span class="cf-num period__value">{{ p.salary !== null ? formatMoney(p.salary) : '—' }}</span>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" (click)="openSalary(p)">
+            {{ p.salary === null ? 'Registrar sueldo' : 'Ajustar' }}
+          </button>
+        </div>
+        <dl class="period__stats">
+          <div><dt>Pagos</dt><dd class="cf-num">{{ formatMoney(p.total) }}</dd></div>
+          <div><dt>Pagado</dt><dd class="cf-num">{{ formatMoney(p.paid) }}</dd></div>
+          <div><dt>Por pagar</dt><dd class="cf-num">{{ formatMoney(p.pending) }}</dd></div>
+        </dl>
+        <p class="period__balance" role="status">{{ balance(p) }}</p>
+      </article>
+    </section>
+
+    <section *ngIf="!loading && !loadFailed" class="summary" aria-label="Totales del mes">
       <p class="summary__lead">{{ totals.paidCount }} de {{ totals.count }} pagos cubiertos</p>
       <div class="summary__cols">
         <div><span class="summary__label">Por pagar</span><strong class="cf-num summary__value">{{ formatMoney(totals.pending) }}</strong></div>
@@ -79,27 +108,28 @@
     </div>
 
     <ng-container *ngIf="!loading && !loadFailed">
-      <div *ngIf="groups.length === 0" class="state" role="status">
+      <div *ngIf="sections.length === 0" class="state" role="status">
         <p>{{ emptyText }}</p>
         <button *ngIf="bills.length === 0" type="button" class="cf-btn cf-btn--primary cf-btn--sm" (click)="openNew()">Agregar pago</button>
       </div>
 
-      <section *ngFor="let group of groups; trackBy: trackByState" class="group">
+      <section *ngFor="let section of sections; trackBy: trackBySection" class="group">
         <div class="group__head">
-          <h2 class="group__title" [ngClass]="'group__title--' + group.state">{{ group.title }} · {{ group.bills.length }}</h2>
-          <span class="cf-num group__total">{{ formatMoney(group.total) }}</span>
+          <h2 class="group__title">{{ periodName(section.period) }} · {{ section.rows.length }}</h2>
+          <span class="cf-num group__total">{{ formatMoney(section.total) }}</span>
         </div>
         <ul class="list">
-          <li *ngFor="let bill of group.bills; trackBy: trackById" class="list__item">
+          <li *ngFor="let bill of section.rows; trackBy: trackById" class="list__item">
             <button type="button" class="row" [attr.aria-label]="bill.name + ', ' + formatMoney(bill.amount) + ', ' + label(bill) + '. Opciones'" (click)="openActions(bill)">
               <span class="row__date" [ngClass]="'row__date--' + state(bill)" aria-hidden="true">
-                <span class="cf-num row__day">{{ bill.dueDay }}</span>
+                <span class="cf-num row__day">{{ day(bill) }}</span>
                 <span class="row__mon">{{ mon(bill) }}</span>
               </span>
               <span class="row__body">
                 <span class="row__name">{{ bill.name }}</span>
                 <span class="row__meta">
                   {{ catName(bill) }}
+                  <span *ngIf="pinned(bill)" class="row__line">Fijado al sueldo {{ bill.periodOverride }}</span>
                   <span class="row__line" [ngClass]="'row__state--' + state(bill)">{{ label(bill) }}</span>
                 </span>
               </span>
@@ -154,6 +184,131 @@
             {{ busy ? 'Eliminando…' : 'Eliminar pago' }}
           </button>
         </div>
+
+        <form *ngSwitchCase="'salary'" class="sheet__form" novalidate (submit)="saveSalary($event)">
+          <h2 class="sheet__title sheet__title--lg">Sueldo del periodo</h2>
+          <p class="sheet__text">{{ salaryTitle }}</p>
+          <div class="cf-field">
+            <label class="cf-label" for="ag-s">Sueldo</label>
+            <div class="cf-amount">
+              <span class="cf-amount__prefix" aria-hidden="true">$</span>
+              <input
+                id="ag-s"
+                class="cf-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                [value]="salaryText"
+                [attr.aria-invalid]="salaryFieldError ? 'true' : null"
+                [attr.aria-describedby]="salaryFieldError ? 'ag-s-err' : null"
+                (input)="onSalary($event)"
+              />
+            </div>
+            <span *ngIf="salaryFieldError" id="ag-s-err" class="cf-field-error" role="alert">{{ salaryFieldError }}</span>
+          </div>
+          <p *ngIf="salaryError" class="cf-form-alert" role="alert">{{ salaryError }}</p>
+          <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block" [disabled]="busy">{{ busy ? 'Guardando…' : 'Guardar' }}</button>
+          <button *ngIf="salaryRemovable" type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="removeSalary()">Quitar sueldo</button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+        </form>
+
+        <form *ngSwitchCase="'pay'" class="sheet__form" novalidate (submit)="savePay($event)">
+          <h2 class="sheet__title sheet__title--lg">Cuándo cobras</h2>
+          <p class="sheet__text">Tus pagos se agrupan por el sueldo con el que los vas a pagar.</p>
+
+          <fieldset class="choices">
+            <legend>Frecuencia de cobro</legend>
+            <label class="choice">
+              <input type="radio" name="freq" value="monthly" [checked]="payForm.frequency === 'monthly'" (change)="setFrequency('monthly')" />
+              <span>Mensual</span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="freq" value="biweekly" [checked]="payForm.frequency === 'biweekly'" (change)="setFrequency('biweekly')" />
+              <span>Quincenal</span>
+            </label>
+          </fieldset>
+
+          <div class="cf-field">
+            <label class="cf-label" for="ps-d1">{{ payBiweekly ? 'Primer cobro (día)' : 'Día de cobro' }}</label>
+            <input
+              id="ps-d1"
+              class="cf-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="2"
+              [value]="payForm.day1"
+              [attr.aria-invalid]="payTried && payErrors.day1 ? 'true' : null"
+              [attr.aria-describedby]="payTried && payErrors.day1 ? 'ps-d1-err' : null"
+              (input)="onPayDay('day1', $event)"
+            />
+            <span *ngIf="payTried && payErrors.day1" id="ps-d1-err" class="cf-field-error" role="alert">{{ payErrors.day1 }}</span>
+          </div>
+          <div *ngIf="payBiweekly" class="cf-field">
+            <label class="cf-label" for="ps-d2">Segundo cobro (día)</label>
+            <input
+              id="ps-d2"
+              class="cf-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="2"
+              [value]="payForm.day2"
+              [attr.aria-invalid]="payTried && payErrors.day2 ? 'true' : null"
+              [attr.aria-describedby]="payTried && payErrors.day2 ? 'ps-d2-err' : null"
+              (input)="onPayDay('day2', $event)"
+            />
+            <span *ngIf="payTried && payErrors.day2" id="ps-d2-err" class="cf-field-error" role="alert">{{ payErrors.day2 }}</span>
+          </div>
+          <p class="sheet__text">Los días 29 a 31 caen el último día de los meses cortos.</p>
+
+          <div class="cf-field">
+            <label class="cf-label" for="ps-s1">{{ payBiweekly ? 'Sueldo 1' : 'Sueldo' }} <span class="optional">(opcional)</span></label>
+            <div class="cf-amount">
+              <span class="cf-amount__prefix" aria-hidden="true">$</span>
+              <input
+                id="ps-s1"
+                class="cf-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                [value]="payForm.salary1"
+                [attr.aria-invalid]="payTried && payErrors.salary1 ? 'true' : null"
+                [attr.aria-describedby]="payTried && payErrors.salary1 ? 'ps-s1-err' : null"
+                (input)="onPayAmount('salary1', $event)"
+              />
+            </div>
+            <span *ngIf="payTried && payErrors.salary1" id="ps-s1-err" class="cf-field-error" role="alert">{{ payErrors.salary1 }}</span>
+          </div>
+          <div *ngIf="payBiweekly" class="cf-field">
+            <label class="cf-label" for="ps-s2">Sueldo 2 <span class="optional">(opcional)</span></label>
+            <div class="cf-amount">
+              <span class="cf-amount__prefix" aria-hidden="true">$</span>
+              <input
+                id="ps-s2"
+                class="cf-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                [value]="payForm.salary2"
+                [attr.aria-invalid]="payTried && payErrors.salary2 ? 'true' : null"
+                [attr.aria-describedby]="payTried && payErrors.salary2 ? 'ps-s2-err' : null"
+                (input)="onPayAmount('salary2', $event)"
+              />
+            </div>
+            <span *ngIf="payTried && payErrors.salary2" id="ps-s2-err" class="cf-field-error" role="alert">{{ payErrors.salary2 }}</span>
+          </div>
+          <p class="sheet__text">Si lo escribes, se usa como sueldo de cada periodo y puedes ajustarlo mes a mes.</p>
+
+          <p *ngIf="payChanged" class="sheet__note" role="status">Tus pagos se reasignan a los nuevos periodos. Los que fijaste a mano se conservan.</p>
+          <p *ngIf="payError" class="cf-form-alert" role="alert">{{ payError }}</p>
+
+          <button type="submit" class="cf-btn cf-btn--primary cf-btn--lg cf-btn--block" [disabled]="busy">{{ busy ? 'Guardando…' : 'Guardar' }}</button>
+          <button type="button" class="cf-btn cf-btn--secondary cf-btn--lg cf-btn--block" [disabled]="busy" (click)="closeSheet()">Cancelar</button>
+        </form>
 
         <form *ngSwitchCase="'form'" class="sheet__form" novalidate (submit)="save($event)">
           <h2 class="sheet__title sheet__title--lg">{{ editing ? 'Editar pago' : 'Agregar pago' }}</h2>
@@ -218,6 +373,13 @@
             <select id="ag-c" class="cf-select" (change)="fCategory = $any($event.target).value; serverError = ''">
               <option value="" [selected]="!fCategory">Sin categoría</option>
               <option *ngFor="let c of formCategories; trackBy: trackByCat" [value]="c.id" [selected]="fCategory === c.id">{{ c.name }}</option>
+            </select>
+          </div>
+
+          <div *ngIf="biweekly" class="cf-field">
+            <label class="cf-label" for="ag-p">Se paga con</label>
+            <select id="ag-p" class="cf-select" (change)="onPeriod($event)">
+              <option *ngFor="let c of periodChoices" [value]="c.value" [selected]="fPeriod === c.value">{{ c.label }}</option>
             </select>
           </div>
 
